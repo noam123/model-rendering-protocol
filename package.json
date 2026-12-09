@@ -1,0 +1,28 @@
+{
+  "name": "mrp",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "description": "Model Rendering Protocol — monorepo",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "packages/renderer-sdks/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace @mrp/core --if-present && npm run build --workspace @mrp/producer-sdk --if-present && npm run build --workspace @mrp/app-manager --if-present && npm run build --workspace @mrp/electron-sdk --if-present && npm run build --workspaces --if-present",
+    "dev": "npm run dev --workspaces --if-present",
+    "format": "prettier --write .",
+    "setup:copilot": "npm run build && node scripts/setup-copilot-mcp.mjs",
+    "test": "npm run build && node --test \"scripts/*.test.mjs\" && npm run test --workspaces --if-present",
+    "typecheck": "npm run build --workspace @mrp/core --if-present && npm run build --workspace @mrp/producer-sdk --if-present && npm run build --workspace @mrp/app-manager --if-present && npm run build --workspace @mrp/electron-sdk --if-present && npm run typecheck --workspaces --if-present",
+    "clean": "npm run clean --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1"
+  }
+}

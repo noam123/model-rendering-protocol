@@ -1,0 +1,24 @@
+{
+  "name": "@mrp/desktop-app",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "description": "Generic first-party MRP desktop container",
+  "type": "module",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "tsc --project tsconfig.json && mkdir -p dist/assets && cp assets/*.png dist/assets/",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test \"dist/*.test.js\"",
+    "typecheck": "tsc --project tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@mrp/app-manager": "0.1.0",
+    "@mrp/electron-sdk": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "electron": "^43.0.0",
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,21 @@
+# Local IDE state
+.idea/
+
+# Local runtime configuration
+.env
+
+# Local session exports
+docs/session-context.md
+docs/reference/session-context.md
+docs/reference/*-session-context.md
+
+# Installed dependencies
+node_modules/
+
+# TypeScript and bundled build output
+**/dist/
+*.d.ts
+*.d.ts.map
+*.js.map
+*.ts.map
+*.tsbuildinfo

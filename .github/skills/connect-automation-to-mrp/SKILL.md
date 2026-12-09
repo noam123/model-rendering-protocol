@@ -1,0 +1,207 @@
+---
+name: connect-automation-to-mrp
+description: Safely connect an existing automation to an MRP app and composite scene as an additive output while preserving its prompt, schedule, behavior, source-call budget, and existing destinations.
+---
+
+# Connect Automation to MRP
+
+Use this skill when asked to connect, publish, mirror, or add an existing automation
+to an MRP app or scene without replacing its current output.
+
+This skill is the portable integration contract. When the agent is operating in the MRP
+repository, `docs/setup/2026-11-12-automation-integration-guide.md` provides additional architecture
+and MCP service setup context. Do not require that repository document when this skill is
+installed globally and used from another workspace.
+
+## Who Uses This Skill
+
+The Copilot setup or automation-authoring agent uses this skill when a user asks it to
+connect an existing automation to MRP. The skill guides the one-time configuration change;
+it is not called by the automation, MCP service, relay, or Electron consumer.
+
+Typical flow:
+
+1. The user asks Copilot to connect or add an automation to an MRP scene.
+2. Copilot loads this skill, presents configured MRP apps, and lets the user select one
+   or create a new app profile when profile management is available.
+3. Copilot resolves the selected app's scene and follows the preservation and
+   verification workflow below.
+4. Copilot appends the MRP publication instructions to the automation's prompt.
+5. On later automation runs, the automation discovers and calls
+   `mrp_upsert_scene_fragment` through the configured MCP service.
+
+The skill has no role in normal runtime publication after setup.
+
+## Non-Negotiable Boundary
+
+MRP does not collect domain data. Never call ECS, ADO, Teams, databases, application
+APIs, or other upstream sources on behalf of MRP. Use only results the automation
+already collected for its primary behavior. MRP work is limited to serialization,
+validation, composition, delivery, and rendering.
+
+This skill is an authoring-time integration guide, not the runtime connector. Do not
+instruct an automation to invoke this skill during execution. The automation should
+call the registered `mrp_upsert_scene_fragment` tool directly; if that tool is absent,
+report the MRP MCP service as unavailable without attempting to install or create one.
+
+## Target Application Selection
+
+Application selection is the first setup decision when a trusted MRP app-profile
+capability is available:
+
+1. Call the local `mrp_list_apps` tool. Do not scan or mutate `~/.mrp/apps` directly.
+   Report invalid profile entries separately rather than presenting them as selectable apps.
+2. Present the profiles by display name, app ID, consumer target, and subscribed scene,
+   followed by a **Create new app** option.
+3. If the user selects an existing app:
+   - call `mrp_get_app` using the returned app ID;
+   - resolve its scene subscription and consumer capabilities;
+   - if it subscribes to multiple scenes, ask which scene should receive the automation;
+   - reuse the selected scene's authoritative shell; and
+   - do not repeat app bootstrap questions.
+4. If the user chooses **Create new app**, ask one minimal setup question at a time:
+   - app display name and purpose;
+   - installed consumer target, such as MRP Desktop;
+   - initial native window size: small, medium, or large/full screen;
+   - do not ask for grid columns, card coordinates, or card sizes; use the responsive default
+     scene and let the user customize cards visually after publication;
+   - theme or appearance only when requested or when no safe default exists; and
+   - relay connection and primary scene only when they cannot be safely derived.
+5. Call local `mrp_create_app`, then use its returned app ID, primary scene ID, and
+   consumer target for the automation integration. Use `credentialRef` only for an opaque
+   operating-system credential-store URI; never pass a plaintext secret.
+
+The skill orchestrates this flow, but the local `mrp-app-manager-mcp-service` process and its
+app manager own validation, filesystem isolation, persistence, and credential references.
+Never write an ad hoc app directory from the automation prompt or serialize secrets into
+profile data.
+
+The dedicated app-manager MCP service exposes these tools only through local stdio. The
+separate MRP publication service exposes `mrp_upsert_scene_fragment` through local stdio or
+remote Streamable HTTP and never manages the user's local `~/.mrp/apps`. If the authoring
+host cannot discover `mrp_list_apps`, `mrp_get_app`, and `mrp_create_app`, ask for or reuse
+an explicit app ID and target scene ID, report that app-profile selection is unavailable,
+and continue with that explicit app-scoped target. Scene-only publication is invalid. Do not
+pretend that a profile was created.
+
+## Widget Descriptor Selection
+
+Interpret rendering requests through the widget descriptors under `references/widgets/`.
+Descriptors are authoring references, not runtime tools or additional protocol schemas.
+They have two forms:
+
+- **grounded element descriptors** map a stable information pattern to one semantic primitive,
+  such as KPI Summary or Metric Group; and
+- **composition descriptors** map a confirmed pattern to multiple validated native elements.
+
+1. Inspect the automation's already-collected result before selecting a descriptor.
+2. Shortlist descriptors whose required semantic roles can be populated without adding source
+   calls and whose primitive is supported by the selected consumer.
+3. Prefer a grounded descriptor. Select it directly only when one option clearly matches the requested information
+   hierarchy. If two or more options are plausible, present at most three choices and explain
+   their user-visible semantic difference without exposing implementation names or schema fields.
+4. When no grounded descriptor fits, use the
+   [Native Composition](./references/widgets/native-composition.md) descriptor to combine only
+   supported native elements. Never emit or invent a generic `custom` element.
+5. Load the full reference only for shortlisted descriptors. Do not load every descriptor into
+   the working context.
+6. Show the proposed element plan and role-to-field mapping and obtain confirmation before changing the
+   automation.
+7. Append the confirmed primitive or composition and exact field mapping to the automation prompt. Later runs
+   must serialize that mapping deterministically and must not reinterpret the rendering intent.
+
+Users may name a descriptor, such as **KPI Summary**, but special keywords are not required.
+Natural-language requests such as "show one large active count with sprint details underneath"
+are sufficient. Use [KPI Summary](./references/widgets/kpi-summary.md) when one value is
+semantically dominant and the remaining values are subordinate context. Use
+[Metric Group](./references/widgets/metric-group.md) when several numeric values are peers.
+Neither descriptor asks the model to calculate rows, columns, spans, or responsive breakpoints;
+the consumer owns those decisions.
+
+## Required Workflow
+
+1. Select or create the target app profile and resolve its target scene using the rules
+   above, or use an explicit `(appId, sceneId)` fallback when profile management is unavailable.
+2. Verify that a fresh representative session in the target automation runtime discovers
+   `mrp_upsert_scene_fragment`. Do not treat an enabled settings entry as proof that the
+   configured MCP child process launches or advertises tools. If discovery fails, report a
+   host-registration blocker; never compensate by instructing runtime execution to load this
+   skill.
+3. Retrieve the complete automation definition.
+4. Save the original prompt verbatim and calculate a SHA-256 hash.
+5. Identify and record the executable primary behavior separately from runtime guardrails,
+   approval policy, and any existing MRP block. A guardrail-only prompt is not a valid primary
+   task. When a pre-integration snapshot or revision is available, compare it before editing.
+   If the current prompt no longer contains the source collection, processing, and primary
+   output instructions the automation is expected to execute, stop and repair or obtain
+   confirmation instead of treating the remaining prefix as authoritative.
+6. Record the schedule, enabled state, model, execution mode, workspace type, and any
+   other workflow configuration.
+7. Describe the existing primary behavior before making changes, citing the exact prompt
+   excerpt that instructs it.
+8. Match the requested information hierarchy and already-collected data to the relevant widget
+   descriptors. Resolve ambiguity and confirm the field mapping using the rules above, then map
+   the result into one or more elements for the selected scene using supported primitives;
+   - fragment `dataAsOf` from the existing collection timestamp; and
+   - typed link values for source URLs already present in the results.
+9. Select stable identifiers:
+   - `producerId` identifies the automation;
+   - `fragmentId` identifies its owned fragment;
+   - every element ID starts with `<fragmentId>.`.
+10. Retrieve or reuse the target scene's authoritative label, layout, and style within the
+    selected app. Never invent a conflicting shell for an existing app-scoped scene. One
+    publication updates one fragment in one selected scene. Connecting the same automation to
+    another scene requires a separate confirmed publication target.
+11. Add a concise MRP publication step after the original primary task without editing that
+    task. Prefer a numbered continuation of the same top-level workflow over a separate
+    policy-like block. Runtime instructions must state the tool call and deterministic mapping
+    directly; do not add authorization claims, expanded guardrails, setup commentary, prompt
+    provenance, or references to this authoring skill.
+12. The appended instructions must require:
+
+- existing output and notifications remain primary;
+- every publication carries the selected `scene.appId` and `scene.sceneId`;
+- only already-collected data is rendered;
+- MRP makes and causes no domain-source calls;
+- runtime calls `mrp_upsert_scene_fragment` directly to publish successful data and
+  never invokes this authoring skill;
+- fragment-scoped status publishes sanitized failures;
+- last-known data is retained on status-only failures;
+- MRP delivery failure does not fail or replace the primary outcome; and
+- the normal output includes a concise MRP delivery result.
+
+13. Update only the prompt unless the user explicitly requested another workflow
+    configuration change.
+14. Retrieve the updated workflow and verify:
+    - the original prefix hash is unchanged;
+    - the recorded primary-behavior excerpt remains before the MRP publication step and still
+      instructs source collection, processing, and the primary output;
+    - the runtime prompt reads as one cohesive task and contains no authoring-skill or setup
+      instructions;
+    - all recorded workflow configuration is unchanged; and
+    - fragment IDs, element IDs, scene shell, selected primitive, and confirmed field mapping
+      match the intended contract.
+15. Test the fragment payload against the broker and a connected consumer when the
+    target endpoint is reachable.
+16. Do not trigger the real workflow without explicit approval.
+
+## Failure Policy
+
+Use deterministic classifications for authentication, authorization, rate limiting,
+timeouts, and unavailable dependencies. Keep the user-facing cause concise and explain
+automatic recovery or required action when relevant. Keep machine-readable codes as
+metadata and never expose secrets, stack traces, or raw internal diagnostics.
+
+## Completion Report
+
+Report:
+
+- what primary behavior was preserved;
+- the selected or created app profile and target scene, or whether explicit app-and-scene
+  fallback was used;
+- the fragment, producer, scene, and element IDs;
+- whether fresh-session MCP tool discovery was verified;
+- whether prompt and configuration preservation were verified;
+- whether broker and consumer delivery were verified;
+- whether the real automation was triggered; and
+- any reachability or source-system blocker.

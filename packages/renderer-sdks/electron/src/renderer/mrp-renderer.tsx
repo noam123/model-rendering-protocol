@@ -1,0 +1,828 @@
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { SceneElement, SceneFragmentDescriptor, SceneLayout, SceneStyle, SceneStatus } from "@mrp/core";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { KpiSummaryWidget } from "./widgets/KpiSummaryWidget.js";
+import { MetricGroupWidget } from "./widgets/MetricGroupWidget.js";
+import { MetricWidget } from "./widgets/MetricWidget.js";
+import { TableWidget } from "./widgets/TableWidget.js";
+import { TextWidget } from "./widgets/TextWidget.js";
+import { rendererThemeRegistry } from "./themes/registry.js";
+import {
+  CANONICAL_GRID_COLUMNS,
+  GRID_ROW_HEIGHT,
+  createDefaultFragmentGridLayout,
+  gridColumnsForWidth,
+  parseFragmentGridLayout,
+  reconcileFragmentGridLayout,
+  resolveGridCollisions,
+  toDisplayGridPlacement,
+} from "./fragment-grid-layout-utils.js";
+import type { FragmentGridPlacement } from "../types/fragment-grid-layout-types.js";
+
+const HIDDEN_FRAGMENT_STORAGE_PREFIX = "mrp.hiddenFragments.";
+const FRAGMENT_GRID_STORAGE_PREFIX = "mrp.fragmentGrid.";
+const FRAGMENT_GRID_HINT_STORAGE_PREFIX = "mrp.fragmentGridHintDismissed.";
+const GRID_GAP = 12;
+
+function hiddenFragmentStorageKey(appId: string, sceneId: string): string {
+  return `${HIDDEN_FRAGMENT_STORAGE_PREFIX}${appId}.${sceneId}`;
+}
+
+function loadHiddenFragmentIds(appId: string | null, sceneId: string | null): Set<string> {
+  if (!appId || !sceneId) {
+    return new Set();
+  }
+  try {
+    const stored = localStorage.getItem(hiddenFragmentStorageKey(appId, sceneId));
+    const parsed: unknown = stored ? JSON.parse(stored) : [];
+    return new Set(Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveHiddenFragmentIds(appId: string, sceneId: string, fragmentIds: Set<string>): void {
+  try {
+    localStorage.setItem(hiddenFragmentStorageKey(appId, sceneId), JSON.stringify([...fragmentIds].sort()));
+  } catch {
+    // The in-memory preference still applies when browser storage is unavailable.
+  }
+}
+
+function fragmentGridStorageKey(appId: string, sceneId: string): string {
+  return `${FRAGMENT_GRID_STORAGE_PREFIX}${appId}.${sceneId}`;
+}
+
+function fragmentGridHintStorageKey(appId: string, sceneId: string): string {
+  return `${FRAGMENT_GRID_HINT_STORAGE_PREFIX}${appId}.${sceneId}`;
+}
+
+function loadFragmentGridLayout(appId: string | null, sceneId: string | null): FragmentGridPlacement[] {
+  if (!appId || !sceneId) {
+    return [];
+  }
+  try {
+    const stored = localStorage.getItem(fragmentGridStorageKey(appId, sceneId));
+    return parseFragmentGridLayout(stored);
+  } catch {
+    return [];
+  }
+}
+
+function saveFragmentGridLayout(appId: string, sceneId: string, placements: FragmentGridPlacement[]): void {
+  try {
+    localStorage.setItem(fragmentGridStorageKey(appId, sceneId), JSON.stringify(placements));
+  } catch {
+    // The in-memory preference still applies when browser storage is unavailable.
+  }
+}
+
+function loadFragmentGridHintDismissed(appId: string | null, sceneId: string | null): boolean {
+  if (!appId || !sceneId) {
+    return false;
+  }
+  try {
+    return localStorage.getItem(fragmentGridHintStorageKey(appId, sceneId)) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function formatStatusTimestamp(timestamp: string): string {
+  const parsedTimestamp = new Date(timestamp);
+  if (Number.isNaN(parsedTimestamp.getTime())) {
+    return timestamp;
+  }
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(parsedTimestamp);
+}
+
+function DataTimestamp({ timestamp }: { timestamp: string | undefined }) {
+  if (!timestamp) {
+    return null;
+  }
+  return (
+    <footer className="mrp-data-timestamp" title={timestamp}>
+      Data as of {formatStatusTimestamp(timestamp)}
+    </footer>
+  );
+}
+
+function StatusIcon({ state }: { state: SceneStatus["state"] }) {
+  return (
+    <svg className={`mrp-status-icon mrp-status-icon--${state}`} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3 22 21H2L12 3Z" />
+      <path d="M12 9v5" />
+      <circle cx="12" cy="17.5" r="1" />
+    </svg>
+  );
+}
+
+function OperationalStatusBanner({
+  status,
+  placement,
+}: {
+  status: SceneStatus | undefined;
+  placement: "scene" | "widget";
+}) {
+  if (!status || status.state === "ready") {
+    return null;
+  }
+  return (
+    <section
+      className={`mrp-scene-status mrp-scene-status--${status.state} mrp-scene-status--${placement}`}
+      role={status.state === "error" ? "alert" : "status"}
+    >
+      <div className="mrp-status-heading">
+        <StatusIcon state={status.state} />
+        <strong>
+          {status.message ??
+            (status.state === "error"
+              ? "Unable to refresh this widget"
+              : status.state === "degraded"
+                ? "This widget is partially available"
+                : "This widget is updating")}
+        </strong>
+      </div>
+      {status.lastSuccessfulAt ? (
+        <span className="mrp-status-stale" title={status.lastSuccessfulAt}>
+          Stale data - last successful update {formatStatusTimestamp(status.lastSuccessfulAt)}
+        </span>
+      ) : null}
+      {status.detail ? <span>{status.detail}</span> : null}
+    </section>
+  );
+}
+
+function renderElement(element: SceneElement): JSX.Element | null {
+  switch (element.type) {
+    case "metric":
+      return <MetricWidget element={element} />;
+    case "metric-group":
+      return <MetricGroupWidget element={element} />;
+    case "kpi-summary":
+      return <KpiSummaryWidget element={element} />;
+    case "table":
+      return <TableWidget element={element} />;
+    case "text":
+      return <TextWidget element={element} />;
+    default:
+      return null;
+  }
+}
+
+export function filterHiddenFragmentElements(
+  elements: SceneElement[],
+  fragments: SceneFragmentDescriptor[],
+  hiddenFragmentIds: ReadonlySet<string>,
+): SceneElement[] {
+  const hiddenElementIds = new Set(
+    fragments
+      .filter((fragment) => hiddenFragmentIds.has(fragment.fragmentId))
+      .flatMap((fragment) => fragment.elementIds),
+  );
+  return elements.filter((element) => !hiddenElementIds.has(element.id));
+}
+
+export function isCustomizableOverviewScene(
+  enabled: boolean,
+  sceneId: string | null,
+  primarySceneId: string | null,
+  fragmentCount: number,
+): boolean {
+  return enabled && sceneId !== null && sceneId === primarySceneId && fragmentCount > 0;
+}
+
+export function MrpRenderer({
+  appId,
+  primarySceneId,
+  sceneIds,
+  scenes,
+  layoutCustomizationEnabled = false,
+}: {
+  appId: string | null;
+  primarySceneId: string | null;
+  sceneIds: string[];
+  scenes: Array<{
+    sceneId: string;
+    label: string;
+    updatedAt: string | null;
+    sequence: number;
+    elements: SceneElement[];
+    fragments?: SceneFragmentDescriptor[];
+    layout?: SceneLayout;
+    style?: SceneStyle;
+    status?: SceneStatus;
+  }>;
+  layoutCustomizationEnabled?: boolean;
+}) {
+  const [activeSceneId, setActiveSceneId] = useState<string | null>(primarySceneId ?? sceneIds[0] ?? null);
+  useEffect(() => {
+    if (!activeSceneId || !sceneIds.includes(activeSceneId)) {
+      setActiveSceneId(primarySceneId ?? sceneIds[0] ?? null);
+    }
+  }, [activeSceneId, primarySceneId, sceneIds]);
+  const activeScene = scenes.find((scene) => scene.sceneId === activeSceneId);
+  const sceneId = activeScene?.sceneId ?? activeSceneId;
+  const elements = activeScene?.elements ?? [];
+  const fragments = activeScene?.fragments;
+  const layout = activeScene?.layout;
+  const style = activeScene?.style;
+  const status = activeScene?.status;
+  const [hiddenFragmentIds, setHiddenFragmentIds] = useState<Set<string>>(() => loadHiddenFragmentIds(appId, sceneId));
+  const [managedFragment, setManagedFragment] = useState<SceneFragmentDescriptor | null>(null);
+  const [showHiddenFragments, setShowHiddenFragments] = useState(false);
+  const [removalError, setRemovalError] = useState<string | null>(null);
+  const [appearanceSettings, setAppearanceSettings] = useState<Awaited<
+    ReturnType<typeof window.mrp.getAppearanceSettings>
+  > | null>(null);
+  const [showAppearanceSettings, setShowAppearanceSettings] = useState(false);
+  const [appearanceError, setAppearanceError] = useState<string | null>(null);
+  const [fragmentGridPlacements, setFragmentGridPlacements] = useState<FragmentGridPlacement[]>([]);
+  const [fragmentGridWidth, setFragmentGridWidth] = useState(0);
+  const [fragmentGridHintDismissed, setFragmentGridHintDismissed] = useState(() =>
+    loadFragmentGridHintDismissed(appId, sceneId),
+  );
+  const [gridGesture, setGridGesture] = useState<{
+    fragmentId: string;
+    mode: "move" | "resize";
+    startClientX: number;
+    startClientY: number;
+    startPlacement: FragmentGridPlacement;
+  } | null>(null);
+  const fragmentGridRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setHiddenFragmentIds(loadHiddenFragmentIds(appId, sceneId));
+    setManagedFragment(null);
+    setShowHiddenFragments(false);
+    setRemovalError(null);
+    setFragmentGridHintDismissed(loadFragmentGridHintDismissed(appId, sceneId));
+  }, [appId, sceneId]);
+
+  useEffect(() => {
+    void window.mrp.getAppearanceSettings().then(setAppearanceSettings);
+  }, []);
+
+  const fragmentByElementId = useMemo(() => {
+    const result = new Map<string, SceneFragmentDescriptor>();
+    for (const fragment of fragments ?? []) {
+      for (const elementId of fragment.elementIds) {
+        result.set(elementId, fragment);
+      }
+    }
+    return result;
+  }, [fragments]);
+
+  const visibleElements = useMemo(
+    () => filterHiddenFragmentElements(elements, fragments ?? [], hiddenFragmentIds),
+    [elements, fragments, hiddenFragmentIds],
+  );
+
+  const hiddenFragments = (fragments ?? []).filter((fragment) => hiddenFragmentIds.has(fragment.fragmentId));
+  const customizableFragments = useMemo(() => {
+    const visibleElementIds = new Set(visibleElements.map((element) => element.id));
+    return (fragments ?? []).filter((fragment) =>
+      fragment.elementIds.some((elementId) => visibleElementIds.has(elementId)),
+    );
+  }, [fragments, visibleElements]);
+  const customizableElementIds = useMemo(
+    () => new Set(customizableFragments.flatMap((fragment) => fragment.elementIds)),
+    [customizableFragments],
+  );
+  const unownedVisibleElements = visibleElements.filter((element) => !customizableElementIds.has(element.id));
+  const defaultFragmentGridPlacements = useMemo(
+    () => createDefaultFragmentGridLayout(customizableFragments, layout),
+    [customizableFragments, layout],
+  );
+  const fragmentGridColumns = gridColumnsForWidth(fragmentGridWidth);
+  const renderedFragmentGridPlacements =
+    fragmentGridColumns === 1
+      ? [...fragmentGridPlacements].sort((left, right) => left.y - right.y || left.x - right.x)
+      : fragmentGridPlacements;
+  const useCustomizableOverviewGrid = isCustomizableOverviewScene(
+    layoutCustomizationEnabled,
+    sceneId,
+    primarySceneId,
+    customizableFragments.length,
+  );
+  const rendererTheme = rendererThemeRegistry.resolve(style?.theme);
+  const layoutType = layout?.type ?? "stack";
+  const layoutStyle: CSSProperties =
+    layoutType === "stack"
+      ? {}
+      : { gridTemplateColumns: `repeat(${Math.max(1, layout?.columns ?? 1)}, minmax(0, 1fr))` };
+
+  useLayoutEffect(() => {
+    const grid = fragmentGridRef.current;
+    if (!grid || !useCustomizableOverviewGrid) {
+      return;
+    }
+    const updateWidth = () => setFragmentGridWidth(grid.clientWidth);
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [useCustomizableOverviewGrid]);
+
+  useEffect(() => {
+    if (!useCustomizableOverviewGrid) {
+      setFragmentGridPlacements([]);
+      return;
+    }
+    setFragmentGridPlacements(
+      reconcileFragmentGridLayout(loadFragmentGridLayout(appId, sceneId), defaultFragmentGridPlacements),
+    );
+  }, [appId, sceneId, defaultFragmentGridPlacements, useCustomizableOverviewGrid]);
+
+  useEffect(() => {
+    if (!gridGesture || fragmentGridColumns === 1) {
+      return;
+    }
+    const onPointerMove = (event: PointerEvent) => {
+      const gridWidth = fragmentGridRef.current?.clientWidth ?? fragmentGridWidth;
+      const columnWidth = (gridWidth - GRID_GAP * (fragmentGridColumns - 1)) / fragmentGridColumns;
+      const columnDelta = Math.round((event.clientX - gridGesture.startClientX) / Math.max(1, columnWidth + GRID_GAP));
+      const rowDelta = Math.round((event.clientY - gridGesture.startClientY) / (GRID_ROW_HEIGHT + GRID_GAP));
+      const canonicalColumnScale = CANONICAL_GRID_COLUMNS / fragmentGridColumns;
+      const nextCanonical: FragmentGridPlacement =
+        gridGesture.mode === "move"
+          ? {
+              ...gridGesture.startPlacement,
+              x: gridGesture.startPlacement.x + columnDelta * canonicalColumnScale,
+              y: gridGesture.startPlacement.y + rowDelta,
+            }
+          : {
+              ...gridGesture.startPlacement,
+              width: gridGesture.startPlacement.width + columnDelta * canonicalColumnScale,
+              height: gridGesture.startPlacement.height + rowDelta,
+            };
+      setFragmentGridPlacements((current) =>
+        resolveGridCollisions(
+          current.map((placement) => (placement.fragmentId === gridGesture.fragmentId ? nextCanonical : placement)),
+          gridGesture.fragmentId,
+        ),
+      );
+    };
+    const onPointerUp = () => {
+      setGridGesture(null);
+      setFragmentGridPlacements((current) => {
+        if (appId && sceneId) {
+          saveFragmentGridLayout(appId, sceneId, current);
+        }
+        return current;
+      });
+    };
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp, { once: true });
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+    };
+  }, [appId, fragmentGridColumns, fragmentGridWidth, gridGesture, sceneId]);
+
+  function updateHiddenFragments(next: Set<string>): void {
+    setHiddenFragmentIds(next);
+    if (appId && sceneId) {
+      saveHiddenFragmentIds(appId, sceneId, next);
+    }
+  }
+
+  function hideFragment(fragment: SceneFragmentDescriptor): void {
+    updateHiddenFragments(new Set([...hiddenFragmentIds, fragment.fragmentId]));
+    setManagedFragment(null);
+    setRemovalError(null);
+  }
+
+  function showFragment(fragmentId: string): void {
+    const next = new Set(hiddenFragmentIds);
+    next.delete(fragmentId);
+    updateHiddenFragments(next);
+  }
+
+  async function removeFragment(fragment: SceneFragmentDescriptor): Promise<void> {
+    if (!appId || !sceneId) {
+      return;
+    }
+    setRemovalError(null);
+    const result = await window.mrp.removeSceneFragment({
+      appId,
+      sceneId,
+      fragmentId: fragment.fragmentId,
+      version: fragment.version,
+    });
+    if (result.status === "accepted") {
+      showFragment(fragment.fragmentId);
+      setManagedFragment(null);
+      return;
+    }
+    setRemovalError(result.detail ?? "The fragment could not be removed.");
+  }
+
+  async function chooseAppearanceIcon(kind: "dock" | "tray"): Promise<void> {
+    setAppearanceError(null);
+    const result = await window.mrp.chooseAppearanceIcon(kind);
+    setAppearanceSettings(result.settings);
+    if (result.status === "rejected") {
+      setAppearanceError(result.detail ?? "The icon could not be updated.");
+    }
+  }
+
+  async function resetAppearanceIcons(): Promise<void> {
+    setAppearanceError(null);
+    const result = await window.mrp.resetAppearanceIcons();
+    setAppearanceSettings(result.settings);
+    if (result.status === "rejected") {
+      setAppearanceError(result.detail ?? "The default icons could not be restored.");
+    }
+  }
+
+  function startGridGesture(
+    event: ReactPointerEvent<HTMLButtonElement>,
+    placement: FragmentGridPlacement,
+    mode: "move" | "resize",
+  ): void {
+    if (fragmentGridColumns === 1) {
+      return;
+    }
+    event.preventDefault();
+    setGridGesture({
+      fragmentId: placement.fragmentId,
+      mode,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      startPlacement: placement,
+    });
+  }
+
+  function updateGridPlacementFromKeyboard(
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    placement: FragmentGridPlacement,
+    mode: "move" | "resize",
+  ): void {
+    if (fragmentGridColumns === 1) {
+      return;
+    }
+    const direction =
+      event.key === "ArrowLeft"
+        ? { x: -1, y: 0 }
+        : event.key === "ArrowRight"
+          ? { x: 1, y: 0 }
+          : event.key === "ArrowUp"
+            ? { x: 0, y: -1 }
+            : event.key === "ArrowDown"
+              ? { x: 0, y: 1 }
+              : null;
+    if (!direction) {
+      return;
+    }
+    event.preventDefault();
+    const horizontalStep = CANONICAL_GRID_COLUMNS / fragmentGridColumns;
+    setFragmentGridPlacements((current) => {
+      const next = resolveGridCollisions(
+        current.map((candidate) =>
+          candidate.fragmentId !== placement.fragmentId
+            ? candidate
+            : mode === "move"
+              ? {
+                  ...candidate,
+                  x: candidate.x + direction.x * horizontalStep,
+                  y: candidate.y + direction.y,
+                }
+              : {
+                  ...candidate,
+                  width: candidate.width + direction.x * horizontalStep,
+                  height: candidate.height + direction.y,
+                },
+        ),
+        placement.fragmentId,
+      );
+      if (appId && sceneId) {
+        saveFragmentGridLayout(appId, sceneId, next);
+      }
+      return next;
+    });
+  }
+
+  function resetFragmentGridLayout(): void {
+    setFragmentGridPlacements(defaultFragmentGridPlacements);
+    if (appId && sceneId) {
+      try {
+        localStorage.removeItem(fragmentGridStorageKey(appId, sceneId));
+      } catch {
+        // The in-memory reset still applies when browser storage is unavailable.
+      }
+    }
+  }
+
+  function dismissFragmentGridHint(): void {
+    setFragmentGridHintDismissed(true);
+    if (appId && sceneId) {
+      try {
+        localStorage.setItem(fragmentGridHintStorageKey(appId, sceneId), "true");
+      } catch {
+        // Dismissing the current hint remains useful without persistence.
+      }
+    }
+  }
+
+  return (
+    <main
+      className={[
+        "mrp-consumer",
+        rendererTheme.className,
+        `mrp-theme--${style?.colorScheme ?? "system"}`,
+        `mrp-density--${style?.density ?? "comfortable"}`,
+        `mrp-surface--${style?.surface ?? "cards"}`,
+        `mrp-accent--${style?.accent ?? "neutral"}`,
+        `mrp-radius--${style?.radius ?? "medium"}`,
+      ].join(" ")}
+    >
+      {sceneIds.length > 0 || appearanceSettings?.enabled ? (
+        <div className="mrp-navigation-row">
+          {sceneIds.length > 0 ? (
+            <nav className="mrp-navigation" aria-label="App scenes">
+              {sceneIds.map((configuredSceneId) => {
+                const scene = scenes.find((candidate) => candidate.sceneId === configuredSceneId);
+                return (
+                  <button
+                    key={configuredSceneId}
+                    type="button"
+                    onClick={() => setActiveSceneId(configuredSceneId)}
+                    disabled={configuredSceneId === activeSceneId}
+                  >
+                    {scene?.label ?? configuredSceneId}
+                  </button>
+                );
+              })}
+            </nav>
+          ) : null}
+          {appearanceSettings?.enabled ? (
+            <button
+              type="button"
+              className="mrp-settings-button"
+              aria-label="Appearance settings"
+              title="Appearance settings"
+              onClick={() => {
+                setShowAppearanceSettings(true);
+                setAppearanceError(null);
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" />
+                <path d="m19 13.5 1.5 1.2-2 3.4-1.8-.7a7.7 7.7 0 0 1-2.2 1.3l-.3 1.9h-4l-.3-1.9a7.7 7.7 0 0 1-2.2-1.3l-1.8.7-2-3.4L5.4 13.5a7.4 7.4 0 0 1 0-2.6L3.9 9.7l2-3.4 1.8.7a7.7 7.7 0 0 1 2.2-1.3l.3-1.9h4l.3 1.9A7.7 7.7 0 0 1 16.7 7l1.8-.7 2 3.4-1.5 1.2a7.4 7.4 0 0 1 0 2.6Z" />
+              </svg>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="mrp-scene-pane">
+        <OperationalStatusBanner status={status} placement="scene" />
+        {hiddenFragments.length > 0 ? (
+          <section className="mrp-hidden-fragments">
+            <button type="button" onClick={() => setShowHiddenFragments((visible) => !visible)}>
+              Hidden widgets ({hiddenFragments.length})
+            </button>
+            {showHiddenFragments ? (
+              <div className="mrp-hidden-fragments__list">
+                {hiddenFragments.map((fragment) => (
+                  <span key={fragment.fragmentId}>
+                    {fragment.label}
+                    <button type="button" onClick={() => showFragment(fragment.fragmentId)}>
+                      Show again
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+        {useCustomizableOverviewGrid ? (
+          <>
+            <div className="mrp-fragment-grid-toolbar">
+              <button type="button" onClick={resetFragmentGridLayout}>
+                Reset layout
+              </button>
+              {!fragmentGridHintDismissed ? (
+                <p className="mrp-fragment-grid-hint">
+                  Drag cards by their handles and resize them from the lower-right corner.
+                  <button type="button" onClick={dismissFragmentGridHint}>
+                    Got it
+                  </button>
+                </p>
+              ) : null}
+            </div>
+            <div
+              ref={fragmentGridRef}
+              className={[
+                "mrp-fragment-grid",
+                gridGesture ? "mrp-fragment-grid--editing" : "",
+                fragmentGridColumns === 1 ? "mrp-fragment-grid--narrow" : "",
+              ].join(" ")}
+              style={{
+                gridTemplateColumns: `repeat(${fragmentGridColumns}, minmax(0, 1fr))`,
+                gridAutoRows: `${GRID_ROW_HEIGHT}px`,
+              }}
+            >
+              {renderedFragmentGridPlacements.map((placement, index) => {
+                const fragment = customizableFragments.find(
+                  (candidate) => candidate.fragmentId === placement.fragmentId,
+                );
+                if (!fragment) {
+                  return null;
+                }
+                const displayPlacement = toDisplayGridPlacement(
+                  placement,
+                  fragmentGridColumns,
+                  renderedFragmentGridPlacements.slice(0, index).reduce((row, candidate) => row + candidate.height, 0),
+                );
+                const fragmentElements = fragment.elementIds
+                  .map((elementId) => visibleElements.find((element) => element.id === elementId))
+                  .filter((element): element is SceneElement => Boolean(element));
+                return (
+                  <section
+                    key={fragment.fragmentId}
+                    className={[
+                      "mrp-widget",
+                      "mrp-fragment-card",
+                      gridGesture?.fragmentId === fragment.fragmentId ? "mrp-fragment-card--editing" : "",
+                    ].join(" ")}
+                    style={{
+                      gridColumn: `${displayPlacement.x + 1} / span ${displayPlacement.width}`,
+                      gridRow: `${displayPlacement.y + 1} / span ${displayPlacement.height}`,
+                    }}
+                  >
+                    <header className="mrp-fragment-card__header">
+                      <button
+                        type="button"
+                        className="mrp-fragment-card__drag-handle"
+                        aria-label={`Move ${fragment.label}`}
+                        title={
+                          fragmentGridColumns === 1
+                            ? "Move and resize are available in wider layouts"
+                            : `Move ${fragment.label}`
+                        }
+                        disabled={fragmentGridColumns === 1}
+                        onPointerDown={(event) => startGridGesture(event, placement, "move")}
+                        onKeyDown={(event) => updateGridPlacementFromKeyboard(event, placement, "move")}
+                      >
+                        <span aria-hidden="true">:::</span>
+                        {fragment.label}
+                      </button>
+                      <button
+                        type="button"
+                        className="mrp-fragment-menu"
+                        aria-label={`Manage ${fragment.label}`}
+                        title={`Manage ${fragment.label}`}
+                        onClick={() => {
+                          setManagedFragment(fragment);
+                          setRemovalError(null);
+                        }}
+                      >
+                        ×
+                      </button>
+                    </header>
+                    <div className="mrp-fragment-card__content">
+                      {fragmentElements.map((element) => (
+                        <div className="mrp-fragment-card__element" key={element.id}>
+                          <OperationalStatusBanner status={element.status} placement="widget" />
+                          {renderElement(element)}
+                          <DataTimestamp timestamp={element.metadata?.dataAsOf} />
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className="mrp-fragment-card__resize-handle"
+                      aria-label={`Resize ${fragment.label}`}
+                      title={
+                        fragmentGridColumns === 1
+                          ? "Move and resize are available in wider layouts"
+                          : `Resize ${fragment.label}`
+                      }
+                      disabled={fragmentGridColumns === 1}
+                      onPointerDown={(event) => startGridGesture(event, placement, "resize")}
+                      onKeyDown={(event) => updateGridPlacementFromKeyboard(event, placement, "resize")}
+                    />
+                  </section>
+                );
+              })}
+            </div>
+          </>
+        ) : null}
+        {!useCustomizableOverviewGrid || unownedVisibleElements.length > 0 ? (
+          <div
+            className={`mrp-layout mrp-layout--${layoutType} mrp-layout--gap-${layout?.gap ?? "medium"} mrp-layout--overflow-${layout?.overflow ?? "scroll"}`}
+            style={layoutStyle}
+          >
+            {(useCustomizableOverviewGrid ? unownedVisibleElements : visibleElements).map((element) => {
+              const fragment = fragmentByElementId.get(element.id);
+              const placementStyle: CSSProperties =
+                layoutType !== "stack" && visibleElements.length === 1 ? { gridColumn: "1 / -1" } : {};
+              return (
+                <section
+                  className="mrp-widget mrp-widget--standard mrp-widget--secondary"
+                  key={element.id}
+                  style={placementStyle}
+                >
+                  {fragment ? (
+                    <button
+                      type="button"
+                      className="mrp-fragment-menu"
+                      aria-label={`Manage ${fragment.label}`}
+                      title={`Manage ${fragment.label}`}
+                      onClick={() => {
+                        setManagedFragment(fragment);
+                        setRemovalError(null);
+                      }}
+                    >
+                      ×
+                    </button>
+                  ) : null}
+                  <OperationalStatusBanner status={element.status} placement="widget" />
+                  {renderElement(element)}
+                  <DataTimestamp timestamp={element.metadata?.dataAsOf} />
+                </section>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+      {managedFragment ? (
+        <dialog className="mrp-fragment-dialog" open>
+          <h2>Manage “{managedFragment.label}”</h2>
+          <p>
+            Hide keeps the widget available for restoration on this device. Remove deletes its widget and detail tab from
+            the shared scene for all viewers.
+          </p>
+          <p className="mrp-fragment-dialog__warning">A live producer may publish the fragment again.</p>
+          {removalError ? (
+            <p className="mrp-fragment-dialog__error" role="alert">
+              {removalError}
+            </p>
+          ) : null}
+          <div className="mrp-fragment-dialog__actions">
+            <button type="button" onClick={() => hideFragment(managedFragment)}>
+              Hide for me
+            </button>
+            <button
+              type="button"
+              className="mrp-fragment-dialog__remove"
+              onClick={() => void removeFragment(managedFragment)}
+            >
+              Remove from scene
+            </button>
+            <button type="button" onClick={() => setManagedFragment(null)}>
+              Cancel
+            </button>
+          </div>
+        </dialog>
+      ) : null}
+      {showAppearanceSettings && appearanceSettings ? (
+        <dialog className="mrp-appearance-dialog" open>
+          <h2>Appearance</h2>
+          <p>
+            Custom PNG files are copied into this application's managed settings directory, so moving the original file
+            will not break the icon.
+          </p>
+          <div className="mrp-appearance-dialog__row">
+            <span>
+              <strong>Dock icon</strong>
+              <small>{appearanceSettings.dockIconSource}</small>
+            </span>
+            <button type="button" onClick={() => void chooseAppearanceIcon("dock")}>
+              Choose PNG...
+            </button>
+          </div>
+          <div className="mrp-appearance-dialog__row">
+            <span>
+              <strong>Menu-bar icon</strong>
+              <small>{appearanceSettings.trayIconSource}</small>
+            </span>
+            <button type="button" onClick={() => void chooseAppearanceIcon("tray")}>
+              Choose PNG...
+            </button>
+          </div>
+          <p className="mrp-appearance-dialog__hint">
+            Custom menu-bar icons retain their original colors and transparency.
+          </p>
+          {appearanceError ? (
+            <p className="mrp-appearance-dialog__error" role="alert">
+              {appearanceError}
+            </p>
+          ) : null}
+          <div className="mrp-appearance-dialog__actions">
+            <button type="button" onClick={() => void resetAppearanceIcons()}>
+              Restore defaults
+            </button>
+            <button type="button" onClick={() => setShowAppearanceSettings(false)}>
+              Done
+            </button>
+          </div>
+        </dialog>
+      ) : null}
+    </main>
+  );
+}
