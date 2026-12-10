@@ -14,7 +14,7 @@
     "dev": "npm run dev --workspaces --if-present",
     "format": "prettier --write .",
     "setup:copilot": "npm run build && node scripts/setup-copilot-mcp.mjs",
-    "test": "npm run build && node --test \"scripts/*.test.mjs\" && npm run test --workspaces --if-present",
+    "test": "npm run build && node --test scripts/setup-copilot-mcp.test.mjs && npm run test --workspaces --if-present",
     "typecheck": "npm run build --workspace @mrp/core --if-present && npm run build --workspace @mrp/producer-sdk --if-present && npm run build --workspace @mrp/app-manager --if-present && npm run build --workspace @mrp/electron-sdk --if-present && npm run typecheck --workspaces --if-present",
     "clean": "npm run clean --workspaces --if-present"
   },
