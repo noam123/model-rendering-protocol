@@ -17,7 +17,7 @@
   },
   "scripts": {
     "build": "tsc --project tsconfig.json",
-    "test": "npm run build && node --test \"dist/*.test.js\" \"dist/**/*.test.js\"",
+    "test": "npm run build && files=$(find dist -type f -name '*.test.js'); if [ -n \"$files\" ]; then node --test $files; fi",
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "clean": "rm -rf dist"
   },

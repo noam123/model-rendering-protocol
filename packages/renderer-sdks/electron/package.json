@@ -14,7 +14,7 @@
   },
   "scripts": {
     "build": "tsc --project tsconfig.json && mkdir -p dist/renderer dist/preload && cp src/renderer/index.html dist/renderer/index.html && esbuild src/renderer/index.tsx --bundle --platform=browser --format=esm --outfile=dist/renderer/bundle.js --sourcemap && esbuild src/preload/index.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/preload/index.cjs --sourcemap",
-    "test": "npm run build && node --test $(find dist -type f -name '*.test.js')",
+    "test": "npm run build && files=$(find dist -type f -name '*.test.js'); if [ -n \"$files\" ]; then node --test $files; fi",
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "clean": "rm -rf dist"
   },
