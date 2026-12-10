@@ -6,9 +6,9 @@
 > [`mrp-relay`](./mrp-relay/), [`electron-sdk`](./electron-sdk/), and
 > [`desktop-app`](./desktop-app/).
 
-**Status:** Partially implemented. Local profile storage, stdio authoring tools, and MRP
-Desktop profile launch with profile-specific runtime isolation are available. CLI
-administration, credential-store resolution, and profile synchronization remain deferred.
+**Status:** Partially implemented. Local profile storage, guided setup, stdio authoring tools,
+and MRP Desktop profile launch with profile-specific runtime isolation are available. General
+CLI administration, credential-store resolution, and profile synchronization remain deferred.
 
 **Owner boundary:** MRP owns the generic profile schema, local profile lifecycle, setup
 experience, and official consumer launchers. Renderer SDKs consume resolved options. Custom
@@ -28,6 +28,12 @@ app**. Selecting an existing profile immediately resolves its scene and consumer
 Selecting **Create new app** starts the minimal bootstrap questions and creates the profile
 before connecting the automation.
 
+Repository onboarding also provides `npm run setup`. It preserves the existing Copilot/MCP
+registration behavior, lists valid local profiles, and lets the user reuse one or create one
+through `AppProfileManager`. It never asks for plaintext credentials and prints the exact
+Desktop command for the selected profile. `npm run setup:copilot` remains the non-interactive,
+registration-only path.
+
 An equivalent CLI remains useful for direct profile administration:
 
 ```bash
@@ -45,6 +51,8 @@ presents that data.
 
 - `@mrp/app-manager` defines the version 1 manifest, validates filesystem-safe app IDs,
   derives IDs from display names, and owns local list, inspect, create, and update operations.
+- Provide a testable interactive repository setup that delegates profile listing, validation,
+  ID derivation, creation, and persistence to `@mrp/app-manager`.
 - Store each profile under `$MRP_HOME/apps/<app-id>`, with `$MRP_HOME` defaulting to
   `~/.mrp`.
 - Create `appearance/` and `state/` namespaces for each app while keeping the versioned
@@ -84,7 +92,8 @@ presents that data.
 - Web and mobile profile launchers before official consumers exist for those targets.
 - Synchronizing profiles between machines.
 - Storing API keys or other secrets directly in profile JSON.
-- CLI administration, removal, migration beyond schema version 1, and stale-lock recovery.
+- General CLI administration beyond guided onboarding, removal, migration beyond schema
+  version 1, and stale-lock recovery.
 - Resolving `credentialRef` values through an operating-system credential store; profile
   launches currently require `MRP_API_KEY` when a credential reference is present.
 
@@ -177,6 +186,7 @@ Launch a configured profile with:
 npm start --workspace @mrp/desktop-app -- --app-id dev-cockpit
 ```
 
+This command resolves and loads an existing manifest; it never creates a profile.
 `MRP_APP_ID=dev-cockpit` is the equivalent environment form. `--app-id` takes precedence when
 both are present. Profile connection, scene, window, and theme settings take precedence over
 the legacy connection and widget-size environment values. `MRP_API_KEY` and
@@ -199,6 +209,9 @@ plaintext-secret rejection, credential references, scene-subscription invariants
 update serialization, native MCP discovery and invocation, app-only stdio operation,
 publication-only HTTP operation, profile launch option resolution, isolated user-data paths,
 profile-managed appearance paths, and consumer theme precedence.
+Repository setup coverage verifies existing-profile reuse, manager-backed creation with
+derived defaults, invalid and cancelled input, explicit non-interactive failure, and continued
+registration-only `setup:copilot` behavior.
 Electron SDK coverage additionally verifies canonical grid defaults, responsive conversion,
 saved-layout reconciliation, collisions, and malformed stored placement handling.
 Protocol and relay coverage also verifies app-scoped publication routes, explicit app identity
@@ -212,7 +225,7 @@ created its profile-local Electron state directory.
 
 ## Follow-Up
 
-- Add the CLI as an equivalent administrative surface before adding a graphical setup wizard.
+- Add a general administrative CLI and graphical setup surface beyond guided onboarding.
 - Resolve supported `credentialRef` schemes through operating-system credential stores.
 - Add explicit schema migrations before introducing manifest version 2.
 - Keep the resolved Electron options aligned with

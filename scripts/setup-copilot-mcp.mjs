@@ -184,6 +184,7 @@ export async function setupCopilotMcp(options = {}) {
   return {
     configPath,
     copilotHome,
+    mrpHome: nextConfig.mcpServers["mrp-app-manager"].env?.MRP_HOME,
     relayUrl: nextConfig.mcpServers.mrp.env.MRP_RELAY_URL,
     serverNames: MCP_SERVER_NAMES,
   };

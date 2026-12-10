@@ -30,7 +30,7 @@ global and component `README.md` entry points unchanged.
 
 | Feature                                                                                                  | Participating components                                                                                                    |
 | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| [Consumer app profiles](./cross-component/2026-11-12-consumer-app-profiles/)                             | `mrp-app-manager`, `mrp-app-manager-mcp-service`, `mrp-mcp-service`, `mrp-core`, `mrp-relay`, `electron-sdk`, `desktop-app` |
+| [Consumer app profiles and guided setup](./cross-component/2026-11-12-consumer-app-profiles/)            | `mrp-app-manager`, `mrp-app-manager-mcp-service`, `mrp-mcp-service`, `mrp-core`, `mrp-relay`, `electron-sdk`, `desktop-app` |
 | [Consumer-local dashboard layout](./cross-component/2026-11-12-consumer-local-dashboard-layout/)         | `electron-sdk`, `desktop-app`                                                                                               |
 | [Fragment lifecycle grace policy](./cross-component/2026-11-12-grace-policy/)                            | `mrp-core`, `mrp-relay`                                                                                                     |
 | [Local automation MCP flow](./cross-component/2026-11-12-local-automation-mcp-flow/)                     | `mrp-mcp-service`, `mrp-producer-sdk`, `mrp-relay`, `electron-sdk`, `mrp-app-manager-mcp-service`                           |

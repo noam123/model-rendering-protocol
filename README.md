@@ -28,14 +28,16 @@ presented as implemented behavior.
 
 ## Quick Start
 
-1. Clone the repository, install dependencies, and run `npm run setup:copilot`. The command
-   builds MRP, installs the `connect-automation-to-mrp` authoring skill, and registers both
-   local stdio MCP services with absolute paths in the Copilot configuration.
+1. Clone the repository, install dependencies, and run `npm run setup`. The guided command
+   builds MRP, installs the `connect-automation-to-mrp` authoring skill, registers both local
+   stdio MCP services, and lists existing app profiles before reusing one or creating one
+   through the validated local app manager. Use `npm run setup:copilot` instead when only
+   non-interactive Copilot/MCP registration is required.
 2. Restart Copilot and verify a fresh authoring session discovers the local app tools while
    the automation runtime discovers `mrp_upsert_scene_fragment`. Copilot spawns and owns both
    stdio MCP child processes; do not start those workspaces separately.
-3. Start the long-running local relay. Launch MRP Desktop after selecting or creating an app
-   profile.
+3. Start the long-running local relay, then run the exact Desktop command printed by guided
+   setup.
 4. Create an automation that performs useful primary work, such as collecting and
    summarizing your active work items.
 5. In the automation's authoring chat, ask:
@@ -46,9 +48,10 @@ presented as implemented behavior.
    > Preserve its prompt,
    > schedule, configuration, normal output, and source-call budget.
 
-6. Launch the generic MRP Desktop app from the selected profile with
-   `npm start --workspace @mrp/desktop-app -- --app-id <app-id>`, or use a separate custom
-   application repository that consumes the Electron renderer SDK.
+6. Launch the generic MRP Desktop app from the selected existing profile with
+   `npm start --workspace @mrp/desktop-app -- --app-id <app-id>`. This command loads
+   `~/.mrp/apps/<app-id>/app.json`; it does not create a profile. Alternatively, use a
+   separate custom application repository that consumes the Electron renderer SDK.
 7. For the first fragment in a scene, confirm the scene label, layout, and style choices
    the setup agent cannot infer. Approve a real automation run only after it reports that
    the prompt and configuration were preserved.

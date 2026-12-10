@@ -66,6 +66,8 @@ and fail-soft: it must not replace or fail the automation's primary outcome.
   in a manual interactive workflow that obtains explicit approval before reservation or send.
 - A root `setup:copilot` command that builds MRP, installs the authoring skill, safely merges
   absolute local MCP registrations, and preserves unrelated host configuration.
+- A guided root `setup` command that preserves that registration path, then selects or creates
+  a validated local app profile and prints its exact Desktop launch command.
 - Copilot-owned stdio child-process lifecycle and fresh-session discovery preflight.
 
 ## MVP Acceptance Work
@@ -98,6 +100,8 @@ and fail-soft: it must not replace or fail the automation's primary outcome.
   independently started workspace daemons; users start the relay and consumer separately.
 - Setup preserves unrelated configuration, existing MRP environment values, and file
   permissions, and fails without replacing malformed configuration.
+- Guided setup requires an interactive terminal and fails explicitly instead of inventing a
+  profile when input is unavailable. `setup:copilot` remains non-interactive.
 - Local registrations execute each built CLI through the active Node executable rather than
   relying on generated JavaScript or npm shim execute permissions.
 - MCP configuration changes require a new host session before the tool catalog is evaluated.
@@ -111,7 +115,9 @@ and fail-soft: it must not replace or fail the automation's primary outcome.
 
 Setup tests use an isolated Copilot home to cover new configuration, safe merge, stale-entry
 replacement, skill installation, relay override, malformed input, and non-local name
-collisions. The MVP is accepted when a fresh representative runtime session discovers the MCP tool, a
+collisions. Guided setup tests separately cover valid-profile reuse, manager-backed creation,
+defaults, invalid or cancelled input, and unavailable interactive input. The MVP is accepted
+when a fresh representative runtime session discovers the MCP tool, a
 real local automation publishes its already-collected data, receives a publication receipt,
 and the app-scoped composed fragment is visible only in the selected Electron app without
 changing the automation's original

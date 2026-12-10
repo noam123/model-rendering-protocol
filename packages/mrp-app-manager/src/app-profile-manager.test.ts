@@ -113,6 +113,15 @@ test("accepts credential references but rejects plaintext credential values", as
         }),
       (error: unknown) => error instanceof AppManagerError && error.code === "invalid_profile",
     );
+    await assert.rejects(
+      () =>
+        manager.createAppProfile({
+          appId: "url-secret",
+          displayName: "URL Secret",
+          relayUrl: "https://user:password@relay.example.test",
+        }),
+      (error: unknown) => error instanceof AppManagerError && error.code === "invalid_profile",
+    );
 
     const profile = await manager.createAppProfile({
       appId: "keychain-secret",

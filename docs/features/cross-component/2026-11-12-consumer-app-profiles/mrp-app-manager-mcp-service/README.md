@@ -12,3 +12,8 @@ The service returns sanitized summaries and does not expose direct filesystem op
 It is stdio-only so profile state remains on the user's machine. Errors from malformed input,
 conflicts, and invalid storage are surfaced rather than converted to empty success results.
 Server tests cover discovery, invocation, and manager error propagation.
+
+`npm run setup` registers this service exactly as `setup:copilot` does, then performs guided
+profile selection locally through the same `AppProfileManager` contract. The setup script does
+not invoke MCP or duplicate manifest persistence. After Copilot restarts, the registered
+service remains the model-facing profile boundary.

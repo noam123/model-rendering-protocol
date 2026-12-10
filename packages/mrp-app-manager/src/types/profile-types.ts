@@ -20,7 +20,11 @@ const RelayUrlSchema = z
   .refine((value) => {
     const protocol = new URL(value).protocol;
     return ["http:", "https:", "ws:", "wss:"].includes(protocol);
-  }, "relayUrl must use http, https, ws, or wss");
+  }, "relayUrl must use http, https, ws, or wss")
+  .refine((value) => {
+    const url = new URL(value);
+    return url.username.length === 0 && url.password.length === 0;
+  }, "relayUrl must not contain plaintext credentials");
 
 const SceneIdSchema = z.string().min(1).max(128);
 const CredentialRefSchema = z

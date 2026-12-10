@@ -29,15 +29,32 @@ MRP requires Node.js 20 or later and npm 10 or later.
 git clone https://github.com/noam123/model-rendering-protocol.git
 cd model-rendering-protocol
 npm ci
-npm run setup:copilot
+npm run setup
 ```
 
-`setup:copilot` builds the monorepo, installs the `connect-automation-to-mrp` skill, and
-safely merges the two local stdio MCP registrations into
+The guided `setup` command builds the monorepo, installs the
+`connect-automation-to-mrp` skill, safely merges the two local stdio MCP registrations into
 `$HOME/.copilot/mcp-config.json`. It preserves unrelated configuration and existing
 MRP environment values such as `MRP_API_KEY` and a custom `MRP_RELAY_URL`. Set
 `COPILOT_HOME` to target a non-default Copilot home or set `MRP_RELAY_URL` to configure a
-new relay URL explicitly.
+new publication relay URL explicitly.
+
+The guide then lists valid profiles from `~/.mrp/apps` (or the configured `MRP_HOME`),
+lets you reuse one, or creates one through `AppProfileManager`. New-profile setup asks only
+for display name, optional purpose, relay URL, initial scene ID, and initial window size.
+The relay and scene prompts default to the loopback relay and `scene.<derived-app-id>`.
+Credentials are never requested or written to the profile. The command finishes by printing
+the exact Desktop launch command.
+
+For CI, provisioning, or another non-interactive environment, use:
+
+```bash
+npm run setup:copilot
+```
+
+`setup:copilot` preserves the previous behavior: it builds and registers Copilot/MCP only
+and does not list, select, or create an app profile. Guided `npm run setup` fails explicitly
+when no interactive terminal is available.
 
 Restart Copilot after the command completes so the host reloads its MCP configuration and
 rediscovers the skill.
@@ -122,17 +139,21 @@ service advertises publication only.
 The processes users start and keep running are the relay and the selected consumer such as
 MRP Desktop. Copilot owns the lifecycle of the two local stdio MCP child processes.
 
-## 4. Create and Launch an MRP Desktop Profile
+## 4. Launch the Selected MRP Desktop Profile
 
-In a fresh Copilot session, use `mrp_create_app` to create or reuse an app profile. For example,
-create `dev-cockpit` with relay `http://127.0.0.1:47821`, primary scene
-`scene.automation-cockpit`, and a medium window.
+Guided setup already selected or created the profile. If you used the non-interactive
+`setup:copilot` path, create a profile in a fresh Copilot session with `mrp_create_app`
+before launching Desktop. For example, create `dev-cockpit` with relay
+`http://127.0.0.1:47821`, primary scene `scene.automation-cockpit`, and a medium window.
 
-Then launch it in another terminal:
+Run the exact command printed by guided setup, or launch a known profile in another terminal:
 
 ```bash
 npm start --workspace @mrp/desktop-app -- --app-id dev-cockpit
 ```
+
+The `--app-id` launch option loads an existing profile. It does not create one and fails if
+the selected profile is missing or invalid.
 
 MRP Desktop resolves `~/.mrp/apps/dev-cockpit/app.json`, uses isolated Electron state under
 the profile, and stores selected Dock and menu-bar resources under the profile's
