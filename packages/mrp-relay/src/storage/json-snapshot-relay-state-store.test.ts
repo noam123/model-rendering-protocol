@@ -10,6 +10,7 @@ import type { StoredRelayApp } from "../types/relay-state-types.js";
 import { createConfiguredRelayStateStore } from "./config.js";
 import { InMemoryRelayStateStore } from "./in-memory-relay-state-store.js";
 import { JsonSnapshotRelayStateStore } from "./json-snapshot-relay-state-store.js";
+import { replaceWindowsSnapshot } from "./windows-snapshot-replace.js";
 
 const configuration: CompositeSceneConfiguration = {
   appId: "dev-cockpit",
@@ -31,6 +32,28 @@ const fragment: SceneFragmentUpdate = {
     },
   ],
 };
+
+test(
+  "Windows write-through replacement preserves the previous snapshot on native failure",
+  {
+    skip: process.platform !== "win32",
+  },
+  async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), "mrp-windows-snapshot-"));
+    try {
+      const destination = path.join(directory, "snapshot.json");
+      const source = path.join(directory, "candidate with ' quote.json");
+      await writeFile(destination, "previous");
+      await writeFile(source, "replacement");
+      await replaceWindowsSnapshot(source, destination);
+      assert.equal(await readFile(destination, "utf8"), "replacement");
+      await assert.rejects(replaceWindowsSnapshot(source, destination));
+      assert.equal(await readFile(destination, "utf8"), "replacement");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
 
 test("persists only the latest canonical state and restores it after restart", async () => {
   const mrpHome = await mkdtemp(path.join(os.tmpdir(), "mrp-relay-state-"));

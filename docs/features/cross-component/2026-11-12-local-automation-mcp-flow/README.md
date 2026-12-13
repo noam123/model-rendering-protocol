@@ -53,6 +53,13 @@ and fail-soft: it must not replace or fail the automation's primary outcome.
 - Electron WebSocket consumption and generic primitive rendering.
 - Automation authoring guidance that preserves prompts, schedules, configuration, source
   calls, and existing destinations.
+- Required per-integration design clarification, separate from app-settings bootstrap:
+  unresolved purpose, summary/detail hierarchy, highlight semantics, and data/capability
+  feasibility are resolved before widget selection. The complete design, each target shell,
+  and role-to-field mapping require confirmation before publication-prompt changes,
+  scene-subscription changes, or previews. Explicit answers are reused; multi-target
+  overview/detail is optional, and primary report formatting does not determine Cockpit
+  hierarchy.
 - Fail-closed reconciliation that records and verifies executable primary behavior separately
   from runtime guardrails and additive MRP instructions.
 - Cohesive runtime prompts that express MRP publication as a direct workflow step rather than
@@ -126,6 +133,11 @@ behavior or configuration. A settings entry alone does not satisfy discovery val
 An isolated relay integration test publishes overview and detail fragments over native HTTP,
 applies a status-only failure while retaining last-known elements, restarts the durable relay,
 and verifies that one app-scoped WebSocket replays both configured scenes.
+
+Authoring-agent [design clarification regression scenarios](../../../../.github/skills/connect-automation-to-mrp/2026-12-13-design-clarification-scenarios.md)
+cover new and existing apps, explicit choices, missing history/probabilities, independent
+dashboard hierarchy, and the no-mutation confirmation gate. These are stub-tool behavioral
+acceptance cases, not evidence of automated agent execution.
 
 The Work Items and Teams Monitor automations have completed live split-scene publication. A
 real Flight Control run delivered the Cockpit and detail fragments. Its approved mapping counts

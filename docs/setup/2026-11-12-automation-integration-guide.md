@@ -50,6 +50,7 @@ User request
   -> connect-automation-to-mrp skill
   -> select existing app or bootstrap a new app profile
   -> resolve the app's target scene and capabilities
+  -> clarify and confirm integration design, every target, and field mapping
   -> verified automation prompt update
 
 Later automation runs
@@ -102,7 +103,9 @@ The `connect-automation-to-mrp` skill is an authoring-time guide, not a runtime 
 dependency.
 When local app-profile tools are available, the skill is also the primary orchestration surface
 for choosing which MRP app receives the automation. It lists sanitized profile summaries,
-offers **Create new app**, and asks bootstrap questions only for a new profile. The profile
+offers **Create new app**, and asks app-settings bootstrap questions only for a new profile.
+Each integration still requires presentation-design clarification, including in an existing
+app. The profile
 manager, not the skill or automation prompt, owns local filesystem state and credential
 references. The concrete tools are `mrp_list_apps`, `mrp_get_app`, `mrp_create_app`, and
 `mrp_update_app`.
@@ -295,6 +298,21 @@ tools, or mutate sources. See the architecture for
 
 ## Descriptor-Guided Widget Selection
 
+Before widget selection, follow
+[Required Design Clarification](../../.github/skills/connect-automation-to-mrp/SKILL.md#required-design-clarification).
+App settings and per-integration presentation are separate decisions. Reuse explicit answers;
+ask one focused question at a time only for unresolved at-a-glance purpose, summary/detail
+hierarchy, exact highlight measure/window/ranking/candidate set, or feasibility with existing
+data and consumer capabilities. Never derive Cockpit hierarchy from a table-first primary
+report or fabricate missing historical series or probabilities.
+
+Before publication-prompt edits, scene-subscription changes, or preview publication, present
+the complete design, every target and authoritative shell, and role-to-field mapping for
+confirmation. Generic connection approval or an existing profile is not sufficient. Overview
+plus a dedicated detail scene is an offered design, not a requirement for every integration.
+See the skill's
+[behavioral regression scenarios](../../.github/skills/connect-automation-to-mrp/2026-12-13-design-clarification-scenarios.md).
+
 The integration skill keeps detailed widget definitions under
 `.github/skills/connect-automation-to-mrp/references/widgets/` and loads only references that
 match the user's requested information hierarchy. Descriptors guide authoring; they are not
@@ -307,7 +325,8 @@ The authoring agent:
 3. offers at most three semantically distinct options when the request is ambiguous;
 4. uses a native composition descriptor when no grounded element accurately represents the
    requested hierarchy;
-5. confirms the element plan and role-to-source-field mapping before modifying the workflow; and
+5. satisfies the design confirmation gate for every target and role-to-source-field mapping
+   before modifying publication prompts or subscriptions or publishing previews; and
 6. appends the confirmed primitive or composition and exact mapping so future runs serialize
    deterministically.
 
@@ -328,18 +347,20 @@ composition; the producer never publishes an unsupported primitive.
 1. List available app profiles and let the user select one or create a new profile. If profile
    management is unavailable, confirm an explicit app ID and target scene ID and record that
    the MVP fallback was used. A scene ID alone is not a valid publication target.
-2. Resolve the selected app's scene and consumer capabilities. Run app bootstrap questions only
-   when creating a new profile.
+2. Resolve the selected app's scene and consumer capabilities. Run app-settings bootstrap
+   questions only when creating a new profile; always resolve this integration's presentation
+   decisions through Required Design Clarification, reusing explicit answers.
 3. Verify that a fresh representative automation-runtime session discovers
    `mrp_upsert_scene_fragment`. Do not infer discovery from a settings entry alone.
 4. Retrieve the complete workflow definition and save the original prompt verbatim.
 5. Record a cryptographic hash of the original prompt and capture all workflow
    configuration fields.
-6. Identify the already-collected data that can populate one concise target scene. Use
-   separate scenes when the app needs an overview and a distinct detailed surface.
+6. Identify already-collected data that can populate the requested design. Offer separate
+   scenes when an overview and a distinct detailed surface fit; do not require that design.
 7. Match the requested hierarchy to supported grounded descriptors, falling back to a native
-   composition only when needed. Resolve ambiguity, then show and confirm the complete element
-   plan and exact role-to-source-field mapping.
+   composition only when needed. Resolve missing design decisions, then show and confirm the
+   complete plan, every target shell, and exact role-to-source-field mapping before any
+   publication-prompt edit, scene-subscription change, or preview publication.
 8. Choose stable identifiers:
    - `appId`: the selected consumer app namespace;
    - `sceneId`: the scene within that app;
@@ -369,7 +390,8 @@ composition; the producer never publishes an unsupported primitive.
 - schedule, enabled state, model, mode, and workspace settings are unchanged; and
 - the appended identifiers, scene configuration, primitive, and confirmed mapping are correct.
 
-14. Test broker ingestion and consumer delivery independently of the real workflow.
+14. After design confirmation, test broker ingestion and consumer delivery independently of
+    the real workflow.
 15. Trigger the workflow only with explicit approval. Confirm its original result is
     unchanged and MRP appears only as an additional delivery result.
 

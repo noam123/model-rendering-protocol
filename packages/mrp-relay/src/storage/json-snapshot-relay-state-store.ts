@@ -11,6 +11,7 @@ import {
   type StoredRelayApp,
 } from "../types/relay-state-types.js";
 import { isNodeError } from "./relay-state-utils.js";
+import { replaceWindowsSnapshot } from "./windows-snapshot-replace.js";
 
 export class JsonSnapshotRelayStateStore implements RelayStateStore {
   private readonly appsDirectory: string;
@@ -85,10 +86,27 @@ export class JsonSnapshotRelayStateStore implements RelayStateStore {
       } finally {
         await handle.close();
       }
-      await rename(temporaryPath, snapshotPath);
-      renamed = true;
-      await this.syncDirectory(appDirectory);
-      await this.syncDirectory(this.appsDirectory);
+      if (process.platform === "win32") {
+        try {
+          await replaceWindowsSnapshot(temporaryPath, snapshotPath);
+          renamed = true;
+        } catch (error) {
+          try {
+            await lstat(temporaryPath);
+          } catch (statError) {
+            renamed = true;
+            if (!isNodeError(statError, "ENOENT")) {
+              throw statError;
+            }
+          }
+          throw error;
+        }
+      } else {
+        await rename(temporaryPath, snapshotPath);
+        renamed = true;
+        await this.syncDirectory(appDirectory);
+        await this.syncDirectory(this.appsDirectory);
+      }
     } catch (error) {
       await rm(temporaryPath, { force: true }).catch(() => undefined);
       if (error instanceof RelayStateStorageError) {

@@ -24,8 +24,9 @@ Typical flow:
 1. The user asks Copilot to connect or add an automation to an MRP scene.
 2. Copilot loads this skill, presents configured MRP apps, and lets the user select one
    or create a new app profile when profile management is available.
-3. Copilot resolves the selected app's scene and follows the preservation and
-   verification workflow below.
+3. Copilot resolves the selected app's capabilities, clarifies the integration's presentation
+   design, and confirms every target and field mapping before following the preservation
+   and verification workflow below.
 4. Copilot appends the MRP publication instructions to the automation's prompt.
 5. On later automation runs, the automation discovers and calls
    `mrp_upsert_scene_fragment` through the configured MCP service.
@@ -56,9 +57,12 @@ capability is available:
 3. If the user selects an existing app:
    - call `mrp_get_app` using the returned app ID;
    - resolve its scene subscription and consumer capabilities;
-   - if it subscribes to multiple scenes, ask which scene should receive the automation;
+   - if it subscribes to multiple scenes, resolve the integration's target scenes through
+     Required Design Clarification below;
    - reuse the selected scene's authoritative shell; and
-   - do not repeat app bootstrap questions.
+   - do not repeat bootstrap questions about existing app settings (name, native window,
+     consumer, or connection). An existing profile does not resolve this integration's
+     presentation design; follow Required Design Clarification below.
 4. If the user chooses **Create new app**, ask one minimal setup question at a time:
    - app display name and purpose;
    - installed consumer target, such as MRP Desktop;
@@ -84,6 +88,46 @@ an explicit app ID and target scene ID, report that app-profile selection is una
 and continue with that explicit app-scoped target. Scene-only publication is invalid. Do not
 pretend that a profile was created.
 
+## Required Design Clarification
+
+App bootstrap establishes app settings such as name, native window, consumer, and connection.
+Per-integration design establishes what the user should see and why, including in an existing
+app. Do not inherit dashboard hierarchy from the primary report's formatting: a table-first
+report does not imply a table-first Cockpit.
+
+Before selecting widgets, resolve the following using existing explicit answers first.
+Ask one focused question at a time only for decisions that remain unanswered:
+
+1. **At-a-glance purpose:** what should the user learn or decide from this integration?
+2. **Information hierarchy:** should it show a compact summary, detailed results, or an
+   overview plus a dedicated detail scene? Offer these as choices when applicable; multiple
+   targets are not mandatory.
+3. **Highlight semantics:** if a value or candidate is emphasized, confirm the exact measure,
+   time window, ranking direction, and candidate set. Do not silently substitute monthly for
+   weekly change, or rank beyond the existing report candidates.
+4. **Feasibility:** confirm that the design can use only already-collected data and advertised
+   consumer capabilities. Do not invent historical series, probabilities, or unsupported
+   visualizations. Explain missing data and resolve a feasible alternative without adding
+   source calls.
+
+Existing explicit choices count; do not ask repetitive, cosmetic, or grid-coordinate questions.
+A generic approval to connect, inferred defaults, or an existing profile does not settle
+missing presentation decisions.
+
+**Hard confirmation gate:** before changing publication instructions in the automation prompt,
+changing scene subscriptions, or publishing any preview (including setup-only placeholders),
+present the complete proposed design and obtain confirmation. Include the overview/detail
+roles that apply, each `(appId, sceneId)` target and its authoritative label/layout/style,
+the element plan, and the exact role-to-existing-field mapping, including highlight semantics
+and data limitations. Resolve missing decisions before confirmation; do not treat a partial
+answer as approval of the complete design. For multiple targets, preserve each existing
+authoritative shell and confirm each target separately as part of the complete plan.
+Confirmation of a design does not authorize a real automation run or unrelated mutations.
+
+Follow [Widget Descriptor Selection](#widget-descriptor-selection) to turn the resolved design
+into supported elements. Behavioral regression scenarios for this authoring contract are in
+[Design clarification scenarios](./2026-12-13-design-clarification-scenarios.md).
+
 ## Widget Descriptor Selection
 
 Interpret rendering requests through the widget descriptors under `references/widgets/`.
@@ -94,7 +138,9 @@ They have two forms:
   such as KPI Summary or Metric Group; and
 - **composition descriptors** map a confirmed pattern to multiple validated native elements.
 
-1. Inspect the automation's already-collected result before selecting a descriptor.
+1. Resolve the per-integration decisions in Required Design Clarification and inspect the
+   automation's already-collected result before selecting a descriptor. Widget selection
+   implements the confirmed information hierarchy; it does not choose one implicitly.
 2. Shortlist descriptors whose required semantic roles can be populated without adding source
    calls and whose primitive is supported by the selected consumer.
 3. Prefer a grounded descriptor. Select it directly only when one option clearly matches the requested information
@@ -105,8 +151,9 @@ They have two forms:
    supported native elements. Never emit or invent a generic `custom` element.
 5. Load the full reference only for shortlisted descriptors. Do not load every descriptor into
    the working context.
-6. Show the proposed element plan and role-to-field mapping and obtain confirmation before changing the
-   automation.
+6. Show the complete target design, proposed element plan, and role-to-field mapping and
+   satisfy the Required Design Clarification confirmation gate before changing publication
+   instructions, scene subscriptions, or publishing a preview.
 7. Append the confirmed primitive or composition and exact field mapping to the automation prompt. Later runs
    must serialize that mapping deterministically and must not reinterpret the rendering intent.
 
@@ -140,8 +187,9 @@ the consumer owns those decisions.
 7. Describe the existing primary behavior before making changes, citing the exact prompt
    excerpt that instructs it.
 8. Match the requested information hierarchy and already-collected data to the relevant widget
-   descriptors. Resolve ambiguity and confirm the field mapping using the rules above, then map
-   the result into one or more elements for the selected scene using supported primitives;
+   descriptors. Resolve per-integration design and satisfy the Required Design Clarification
+   confirmation gate before publication-prompt edits, scene-subscription changes, or preview
+   publication. Then map the result into supported elements for each confirmed target;
    - fragment `dataAsOf` from the existing collection timestamp; and
    - typed link values for source URLs already present in the results.
 9. Select stable identifiers:
@@ -182,7 +230,7 @@ the consumer owns those decisions.
     - fragment IDs, element IDs, scene shell, selected primitive, and confirmed field mapping
       match the intended contract.
 15. Test the fragment payload against the broker and a connected consumer when the
-    target endpoint is reachable.
+    target endpoint is reachable, only after the design confirmation gate is satisfied.
 16. Do not trigger the real workflow without explicit approval.
 
 ## Failure Policy

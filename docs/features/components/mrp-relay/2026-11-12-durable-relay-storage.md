@@ -64,6 +64,16 @@ For each fragment upsert or deletion, the relay:
 7. installs the candidate as live state;
 8. broadcasts the resulting frame and returns success.
 
+On Windows, Node directory `fsync` fails with `EPERM`, even after the snapshot was
+renamed. The adapter instead flushes the temporary file and performs a same-directory
+`MoveFileExW` replacement with `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH`.
+It invokes the Windows system PowerShell executable without a profile, using a fixed
+encoded script and environment-carried paths rather than interpolated commands.
+Native failures remain explicit storage errors; a missing temporary file after a failed
+helper invocation is treated as an uncertain commit. POSIX directory flushing is unchanged.
+The Windows durability boundary is the native write-through move, not POSIX directory
+`fsync`; underlying filesystem and hardware flush guarantees still apply.
+
 A commit failure before the atomic rename returns `storage_unavailable`; it does not mutate the
 live scene or broadcast an uncommitted frame. A failure after rename has an uncertain
 acknowledgement outcome: the relay retains the candidate as canonical live state because the
@@ -106,6 +116,11 @@ storage.
 Only one relay process may write a given local storage root. Cross-process locking and shared
 filesystem coordination remain deferred.
 
+Windows durable operation requires system Windows PowerShell and permission to compile
+the small `kernel32.dll` interop declaration with `Add-Type`. Restricted installations
+fail publication explicitly rather than falling back to ephemeral storage or an unflushed
+rename. The helper adds process-launch overhead to each snapshot commit.
+
 ## Validation Coverage
 
 Automated tests cover:
@@ -121,6 +136,10 @@ Automated tests cover:
 - corrupt snapshot startup failure; and
 - durable-default and explicit-ephemeral configuration.
 
+The existing real-store restart/update/deletion test exercises Windows write-through
+commits on Windows. A Windows-specific regression additionally verifies replacement,
+literal quote-containing paths, and native failure without overwriting the last snapshot.
+
 The full monorepo build, typecheck, and test suites cover the storage integration with the
 existing producer, relay, and Electron contracts. A live packaged-relay acceptance verifies
 multi-scene replay, last-known data plus current failure status, fresh transport sequences, and
@@ -135,6 +154,9 @@ version-checked deletion across process restarts.
 - cross-process writers;
 - SQLite or hosted database adapters; and
 - remote encrypted backups and operational observability.
+
+Replacing the Windows PowerShell bridge with a packaged native binding is follow-up
+operational work; no generic plugin system or change to producer/MCP contracts is required.
 
 ## Related Records
 
