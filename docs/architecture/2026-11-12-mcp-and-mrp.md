@@ -137,7 +137,11 @@ are workspaces of `noam123/model-rendering-protocol`, not independent repositori
 | `@mrp/relay`                   | Scene composition, retained state, authorization, and consumer delivery                               |
 | `@mrp/electron-sdk`            | Electron-native rendering and interaction capture                                                     |
 | `@mrp/desktop-app`             | Generic first-party Electron container with neutral MRP identity and environment-driven configuration |
-| `@mrp/web-sdk` (planned)       | Browser rendering, connection recovery, and interaction capture                                       |
+| `@mrp/renderer-core` (planned) | Renderer-neutral semantic presentation, layout, themes, and local presentation rules                  |
+| `@mrp/react` (planned)         | React components and hooks over shared renderer models                                                |
+| `@mrp/angular` (planned)       | Angular components and services over shared renderer models                                           |
+| `@mrp/web-sdk` (planned)       | Browser transport, connection recovery, and interaction submission                                    |
+| `@mrp/mcp-app` (planned)       | MCP Apps host adapter for rendering canonical MRP scenes inside compliant hosts                       |
 
 The publication MCP service, app-manager MCP service, and relay are physically separate
 processes and packages. Producer MCP transport behavior belongs in `@mrp/mcp-service`;
@@ -153,9 +157,13 @@ service alongside either a local stdio or remote HTTP publication service.
 
 Renderer SDK implementations live under `packages/renderer-sdks/`, grouped by target
 platform. The Electron implementation is at `packages/renderer-sdks/electron` while its
-published package identity remains `@mrp/electron-sdk`. Generic first-party hosts live under
-`apps/`; `apps/desktop` consumes the Electron SDK and provides the out-of-box MRP Desktop
-experience.
+published package identity remains `@mrp/electron-sdk`. Its browser-portable rendering
+behavior is planned to move behind shared renderer models and framework bindings. Shared
+protocol, scene replica, recovery, capability, and interaction behavior remains in
+`@mrp/core`; no separate consumer-core repository or package is planned. Generic first-party
+hosts live under `apps/`; `apps/desktop` consumes the Electron SDK and provides the out-of-box
+MRP Desktop experience. See the
+[multi-platform consumer architecture](./2026-12-15-multi-platform-consumer-architecture.md).
 
 This separation does not change protocol roles. A renderer SDK may render scenes, capture
 interactions, and provide platform lifecycle primitives, but it must not acquire producer or

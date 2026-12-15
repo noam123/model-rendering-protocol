@@ -70,7 +70,10 @@ visible interactive surface.
 - Installable distribution, code signing, auto-update, and release packaging for MRP Desktop.
 - Consumer app CLI administration, credential-store resolution, synchronization, and
   migrations beyond schema version 1.
-- Web and mobile renderer SDKs or official container apps.
+- Extraction of browser-portable presentation into shared renderer models and React and
+  Angular bindings.
+- Browser, MCP Apps, Copilot canvas, mobile, and other native host adapters or official
+  container apps.
 - Scaffolding and packaging for external consumer products such as Developer Cockpit.
 
 ## Architecture and Safety Constraints
@@ -150,6 +153,8 @@ npm start --workspace @mrp/desktop-app
 - Scaffold external custom consumers without copying SDK internals.
 - Keep lifecycle behavior aligned with
   [Minimal Fragment Lifecycle Slice](../2026-11-12-minimal-lifecycle-slice/).
+- Keep framework bindings and host adapters aligned with the
+  [multi-platform consumer architecture](../../../architecture/2026-12-15-multi-platform-consumer-architecture.md).
 - Keep package responsibilities aligned with
   [MCP and MRP](../../../architecture/2026-11-12-mcp-and-mrp.md) and interaction ownership aligned with
   [Producer-Authoritative Interactions](../2026-11-12-producer-authoritative-interactions/).

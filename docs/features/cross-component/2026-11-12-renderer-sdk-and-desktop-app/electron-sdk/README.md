@@ -16,6 +16,12 @@ The SDK accepts application identity, connection settings, icons, appearance pol
 layout policy from a host. It does not read environment variables, select an app profile,
 provide product branding, or execute producer-domain commands.
 
+The current package contains both Electron host integration and React presentation. The
+accepted multi-platform direction will move browser-portable presentation behind shared
+renderer models and framework bindings while this package retains Electron lifecycle,
+preload/IPC, native resources, and host policy. Shared protocol and replica behavior remains
+in `@mrp/core`; no separate consumer-core package is planned.
+
 ## Architecture and Safety
 
 Main-process code owns native resources and filesystem access. The renderer receives only
@@ -28,4 +34,6 @@ disable appearance or layout customization without forking renderer internals.
 Build and type checks cover the exported library boundary. Tests under `src/main/` and
 `src/renderer/` cover appearance persistence, presentation precedence, rendering, and grid
 layout. Distribution, signing, web/mobile SDKs, and custom-product scaffolding remain outside
-this component.
+this component. See the
+[multi-platform consumer architecture](../../../../architecture/2026-12-15-multi-platform-consumer-architecture.md)
+for the planned extraction boundary.
