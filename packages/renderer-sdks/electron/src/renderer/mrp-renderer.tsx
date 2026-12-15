@@ -1,4 +1,9 @@
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type {
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from "react";
 import type { SceneElement, SceneFragmentDescriptor, SceneLayout, SceneStyle, SceneStatus } from "@mrp/core";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { KpiSummaryWidget } from "./widgets/KpiSummaryWidget.js";
@@ -17,6 +22,7 @@ import {
   resolveGridCollisions,
   toDisplayGridPlacement,
 } from "./fragment-grid-layout-utils.js";
+import { collectUpdatedProducerIds, producerIdsForScene, resolveFragmentSceneId } from "./fragment-navigation-utils.js";
 import type { FragmentGridPlacement } from "../types/fragment-grid-layout-types.js";
 
 const HIDDEN_FRAGMENT_STORAGE_PREFIX = "mrp.hiddenFragments.";
@@ -219,6 +225,9 @@ export function MrpRenderer({
   layoutCustomizationEnabled?: boolean;
 }) {
   const [activeSceneId, setActiveSceneId] = useState<string | null>(primarySceneId ?? sceneIds[0] ?? null);
+  const [unseenProducerIds, setUnseenProducerIds] = useState<Set<string>>(new Set());
+  const previousFragmentVersionsRef = useRef<Map<string, number>>(new Map());
+  const previousAppIdRef = useRef<string | null>(appId);
   useEffect(() => {
     if (!activeSceneId || !sceneIds.includes(activeSceneId)) {
       setActiveSceneId(primarySceneId ?? sceneIds[0] ?? null);
@@ -253,6 +262,23 @@ export function MrpRenderer({
     startPlacement: FragmentGridPlacement;
   } | null>(null);
   const fragmentGridRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const { currentVersions, updatedProducerIds } = collectUpdatedProducerIds(
+      previousFragmentVersionsRef.current,
+      scenes,
+    );
+    previousFragmentVersionsRef.current = currentVersions;
+    if (previousAppIdRef.current !== appId) {
+      previousAppIdRef.current = appId;
+      setUnseenProducerIds(new Set());
+      return;
+    }
+    if (updatedProducerIds.size === 0) {
+      return;
+    }
+    setUnseenProducerIds((current) => new Set([...current, ...updatedProducerIds]));
+  }, [appId, scenes]);
 
   useEffect(() => {
     setHiddenFragmentIds(loadHiddenFragmentIds(appId, sceneId));
@@ -528,6 +554,49 @@ export function MrpRenderer({
     }
   }
 
+  function acknowledgeProducers(producerIds: ReadonlySet<string>): void {
+    if (producerIds.size === 0) {
+      return;
+    }
+    setUnseenProducerIds((current) => {
+      const next = new Set(current);
+      for (const producerId of producerIds) {
+        next.delete(producerId);
+      }
+      return next;
+    });
+  }
+
+  function selectScene(selectedSceneId: string): void {
+    setActiveSceneId(selectedSceneId);
+    acknowledgeProducers(producerIdsForScene(scenes.find((scene) => scene.sceneId === selectedSceneId)));
+  }
+
+  function activateFragmentScene(fragment: SceneFragmentDescriptor, targetSceneId: string): void {
+    acknowledgeProducers(new Set([fragment.producerId]));
+    setActiveSceneId(targetSceneId);
+  }
+
+  function shouldActivateCard(event: ReactMouseEvent<HTMLElement>): boolean {
+    const target = event.target;
+    if (!(target instanceof Element) || target === event.currentTarget) {
+      return true;
+    }
+    return !target.closest("a, button, input, select, textarea, [role='button'], [role='link']");
+  }
+
+  function activateCardFromKeyboard(
+    event: ReactKeyboardEvent<HTMLElement>,
+    fragment: SceneFragmentDescriptor,
+    targetSceneId: string,
+  ): void {
+    if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) {
+      return;
+    }
+    event.preventDefault();
+    activateFragmentScene(fragment, targetSceneId);
+  }
+
   return (
     <main
       className={[
@@ -546,14 +615,21 @@ export function MrpRenderer({
             <nav className="mrp-navigation" aria-label="App scenes">
               {sceneIds.map((configuredSceneId) => {
                 const scene = scenes.find((candidate) => candidate.sceneId === configuredSceneId);
+                const hasUnseenUpdate = [...producerIdsForScene(scene)].some((producerId) =>
+                  unseenProducerIds.has(producerId),
+                );
                 return (
                   <button
                     key={configuredSceneId}
                     type="button"
-                    onClick={() => setActiveSceneId(configuredSceneId)}
-                    disabled={configuredSceneId === activeSceneId}
+                    className={hasUnseenUpdate ? "mrp-navigation__tab--unseen" : undefined}
+                    onClick={() => selectScene(configuredSceneId)}
+                    aria-current={configuredSceneId === activeSceneId ? "page" : undefined}
                   >
-                    {scene?.label ?? configuredSceneId}
+                    <span>{scene?.label ?? configuredSceneId}</span>
+                    {hasUnseenUpdate ? (
+                      <span className="mrp-update-indicator" aria-label="New update" title="New update" />
+                    ) : null}
                   </button>
                 );
               })}
@@ -641,14 +717,31 @@ export function MrpRenderer({
                 const fragmentElements = fragment.elementIds
                   .map((elementId) => visibleElements.find((element) => element.id === elementId))
                   .filter((element): element is SceneElement => Boolean(element));
+                const targetSceneId = resolveFragmentSceneId(fragment, scenes, primarySceneId);
+                const hasUnseenUpdate = unseenProducerIds.has(fragment.producerId);
                 return (
                   <section
                     key={fragment.fragmentId}
                     className={[
                       "mrp-widget",
                       "mrp-fragment-card",
+                      targetSceneId ? "mrp-widget--clickable" : "",
+                      hasUnseenUpdate ? "mrp-widget--unseen" : "",
                       gridGesture?.fragmentId === fragment.fragmentId ? "mrp-fragment-card--editing" : "",
                     ].join(" ")}
+                    {...(targetSceneId
+                      ? {
+                          tabIndex: 0,
+                          "aria-label": `Open ${fragment.label} tab${hasUnseenUpdate ? ", new update" : ""}`,
+                          onClick: (event: ReactMouseEvent<HTMLElement>) => {
+                            if (shouldActivateCard(event)) {
+                              activateFragmentScene(fragment, targetSceneId);
+                            }
+                          },
+                          onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) =>
+                            activateCardFromKeyboard(event, fragment, targetSceneId),
+                        }
+                      : {})}
                     style={{
                       gridColumn: `${displayPlacement.x + 1} / span ${displayPlacement.width}`,
                       gridRow: `${displayPlacement.y + 1} / span ${displayPlacement.height}`,
@@ -670,6 +763,9 @@ export function MrpRenderer({
                       >
                         <span aria-hidden="true">:::</span>
                         {fragment.label}
+                        {hasUnseenUpdate ? (
+                          <span className="mrp-update-indicator" aria-label="New update" title="New update" />
+                        ) : null}
                       </button>
                       <button
                         type="button"
@@ -719,14 +815,43 @@ export function MrpRenderer({
           >
             {(useCustomizableOverviewGrid ? unownedVisibleElements : visibleElements).map((element) => {
               const fragment = fragmentByElementId.get(element.id);
+              const targetSceneId =
+                fragment && sceneId === primarySceneId ? resolveFragmentSceneId(fragment, scenes, primarySceneId) : null;
+              const hasUnseenUpdate = fragment ? unseenProducerIds.has(fragment.producerId) : false;
               const placementStyle: CSSProperties =
                 layoutType !== "stack" && visibleElements.length === 1 ? { gridColumn: "1 / -1" } : {};
               return (
                 <section
-                  className="mrp-widget mrp-widget--standard mrp-widget--secondary"
+                  className={[
+                    "mrp-widget",
+                    "mrp-widget--standard",
+                    "mrp-widget--secondary",
+                    targetSceneId ? "mrp-widget--clickable" : "",
+                    hasUnseenUpdate ? "mrp-widget--unseen" : "",
+                  ].join(" ")}
                   key={element.id}
+                  {...(fragment && targetSceneId
+                    ? {
+                        tabIndex: 0,
+                        "aria-label": `Open ${fragment.label} tab${hasUnseenUpdate ? ", new update" : ""}`,
+                        onClick: (event: ReactMouseEvent<HTMLElement>) => {
+                          if (shouldActivateCard(event)) {
+                            activateFragmentScene(fragment, targetSceneId);
+                          }
+                        },
+                        onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) =>
+                          activateCardFromKeyboard(event, fragment, targetSceneId),
+                      }
+                    : {})}
                   style={placementStyle}
                 >
+                  {hasUnseenUpdate ? (
+                    <span
+                      className="mrp-update-indicator mrp-update-indicator--widget"
+                      aria-label="New update"
+                      title="New update"
+                    />
+                  ) : null}
                   {fragment ? (
                     <button
                       type="button"

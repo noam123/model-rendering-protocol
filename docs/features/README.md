@@ -55,10 +55,12 @@ adds the model-free-first monorepo direction and its dependencies on generic MRP
 
 ## Component-Owned Features
 
-| Component      | Feature                                                                                |
-| -------------- | -------------------------------------------------------------------------------------- |
-| `electron-sdk` | [External link routing](./components/electron-sdk/2026-12-07-external-link-routing.md) |
-| `mrp-relay`    | [Durable relay storage](./components/mrp-relay/2026-11-12-durable-relay-storage.md)    |
+| Component      | Feature                                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `electron-sdk` | [External link routing](./components/electron-sdk/2026-12-07-external-link-routing.md)                                       |
+| `electron-sdk` | [Fragment navigation and update attention](./components/electron-sdk/2026-12-14-fragment-navigation-and-update-attention.md) |
+| `mrp-relay`    | [Durable relay storage](./components/mrp-relay/2026-11-12-durable-relay-storage.md)                                          |
+| `mrp-relay`    | [Scoped producer credentials](./components/mrp-relay/2026-12-09-scoped-producer-credentials.md)                              |
 
 ## Authoring Requirements
 

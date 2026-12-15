@@ -61,9 +61,9 @@ Supported primitives are `metric`, `metric-group`, `kpi-summary`, `text`, and `t
 Text supports plain content and explicit Markdown; `TextWidget` uses GFM with raw HTML skipped
 ([src/shared/capabilities.ts:8](./src/shared/capabilities.ts#L8),
 [src/renderer/widgets/TextWidget.tsx:5](./src/renderer/widgets/TextWidget.tsx#L5)).
-The preload interaction method still returns scaffold acceptance, not a real producer
-roundtrip
-([src/preload/index.ts:36](./src/preload/index.ts#L36)).
+The preload interaction method returns an explicit rejection because a real producer
+roundtrip is not implemented
+([src/preload/index.ts:35](./src/preload/index.ts#L35)).
 
 ## Hosting and Local State
 

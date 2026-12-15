@@ -119,7 +119,8 @@ a model; reports, hooks, and UI intents use the same publication authority. Acce
 confirms commit, not delivery/rendering. Recoverable publication intent, ordered retries,
 and committed versus published revisions prevent lost updates and stale rollback.
 MCP ingestion retains validation/clarification receipts, not a caller-forwarded UI pipeline.
-Current scaffold acceptance does not satisfy this design.
+The current explicit rejection does not satisfy this design, but it no longer reports success
+without a producer result.
 
 ## Safety Constraints
 
@@ -143,7 +144,7 @@ Current scaffold acceptance does not satisfy this design.
 | Navigation interaction rendering                        | Partial                                                                                                                         |
 | Relay routing to the owning producer                    | Deferred                                                                                                                        |
 | Drag/drop table reordering                              | Deferred; current widget is a placeholder (`packages/renderer-sdks/electron/src/renderer/widgets/InteractiveTableWidget.tsx:4`) |
-| Real producer result roundtrip                          | Deferred; preload currently returns scaffold acceptance (`packages/renderer-sdks/electron/src/preload/index.ts`)                |
+| Real producer result roundtrip                          | Deferred; preload now rejects explicitly instead of returning false scaffold acceptance (`packages/renderer-sdks/electron/src/preload/index.ts`) |
 | Neutral row-action presentation metadata                | Deferred schema design                                                                                                          |
 | PR-to-Teams producer automation behavior                | Defined by that producer, not by MRP                                                                                            |
 

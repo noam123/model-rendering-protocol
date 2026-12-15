@@ -259,6 +259,10 @@ button {
 }
 
 .mrp-navigation button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   flex: 0 0 auto;
   width: 100%;
   padding: 7px 10px;
@@ -271,11 +275,24 @@ button {
   cursor: pointer;
 }
 
-.mrp-navigation button:disabled {
+.mrp-navigation button[aria-current="page"] {
   color: var(--mrp-text);
   background: var(--mrp-accent-surface);
   box-shadow: inset 3px 0 0 var(--mrp-accent);
-  cursor: default;
+}
+
+.mrp-navigation__tab--unseen {
+  color: var(--mrp-text) !important;
+  font-weight: 700;
+}
+
+.mrp-update-indicator {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--mrp-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mrp-accent) 18%, transparent);
 }
 
 .mrp-consumer--explicit-dimensions .mrp-navigation {
@@ -456,6 +473,43 @@ button {
   border-radius: var(--mrp-radius);
   background: var(--mrp-surface);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.mrp-widget--clickable {
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
+}
+
+.mrp-widget--clickable:hover,
+.mrp-widget--clickable:focus-visible {
+  border-color: var(--mrp-accent);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.18),
+    0 0 0 2px color-mix(in srgb, var(--mrp-accent) 24%, transparent);
+  outline: none;
+  transform: translateY(-1px);
+}
+
+.mrp-widget--unseen {
+  border-color: var(--mrp-accent);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.18),
+    inset 3px 0 0 var(--mrp-accent);
+}
+
+.mrp-widget--unseen .mrp-fragment-card__drag-handle {
+  color: var(--mrp-text);
+  font-weight: 700;
+}
+
+.mrp-update-indicator--widget {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
 }
 
 .mrp-fragment-menu {

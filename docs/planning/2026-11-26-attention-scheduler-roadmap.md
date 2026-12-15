@@ -267,8 +267,8 @@ Source inspection on 2026-11-26 establishes foundations, not scheduler support:
 
 - `registerPublicationTool` exposes `mrp_upsert_scene_fragment`
   ([server.ts:120](../../packages/mrp-mcp-service/src/server.ts#L120)).
-- `api.sendInteractionEvent` still returns scaffold acceptance
-  ([preload/index.ts:36](../../packages/renderer-sdks/electron/src/preload/index.ts#L36)).
+- `api.sendInteractionEvent` rejects explicitly because producer routing is not implemented
+  ([preload/index.ts:35](../../packages/renderer-sdks/electron/src/preload/index.ts#L35)).
 - `ELECTRON_CAPABILITIES.supportedInteractions` is still `["navigate"]`
   ([capabilities.ts:10](../../packages/renderer-sdks/electron/src/shared/capabilities.ts#L10)).
 - The relay consumer message handler serves `request_keyframe`, not general owning-producer

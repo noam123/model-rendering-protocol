@@ -198,6 +198,75 @@ test("publishes through app-scoped fragment ingress and preserves the legacy rou
   }
 });
 
+test("binds publication credentials to the claimed producer identity", async () => {
+  const relay = await startMrpRelayServer({
+    host: "127.0.0.1",
+    port: 0,
+    apiKeys: ["consumer-key"],
+    producerApiKeys: {
+      "workflow.pull-requests": ["pull-request-key"],
+      "workflow.work-items": ["work-item-key"],
+    },
+    runtime: createMrpServerRuntime({
+      stateStore: new InMemoryRelayStateStore(),
+    }),
+  });
+  const nativeUrl =
+    `${relayHttpUrl(relay.host, relay.port)}/v1/apps/` +
+    `${encodeURIComponent(fragmentInput.scene.appId)}/scenes/` +
+    `${encodeURIComponent(fragmentInput.scene.sceneId)}/fragments/` +
+    encodeURIComponent(fragmentInput.fragment.fragmentId);
+
+  try {
+    const wrongProducerResponse = await fetch(nativeUrl, {
+      method: "PUT",
+      headers: {
+        "content-type": "application/json",
+        authorization: authorization("work-item-key"),
+      },
+      body: JSON.stringify(fragmentInput),
+    });
+    assert.equal(wrongProducerResponse.status, 401);
+    assert.deepEqual(await wrongProducerResponse.json(), { error: "unauthorized_producer" });
+    assert.equal(
+      relay.runtime.composites.getLatestFrame(fragmentInput.scene.appId, fragmentInput.scene.sceneId),
+      undefined,
+    );
+
+    const broadKeyResponse = await fetch(nativeUrl, {
+      method: "PUT",
+      headers: {
+        "content-type": "application/json",
+        authorization: authorization("consumer-key"),
+      },
+      body: JSON.stringify(fragmentInput),
+    });
+    assert.equal(broadKeyResponse.status, 401);
+
+    const authorizedResponse = await fetch(nativeUrl, {
+      method: "PUT",
+      headers: {
+        "content-type": "application/json",
+        authorization: authorization("pull-request-key"),
+      },
+      body: JSON.stringify(fragmentInput),
+    });
+    assert.equal(authorizedResponse.status, 200);
+
+    const legacyResponse = await fetch(`${relayHttpUrl(relay.host, relay.port)}/tools/mrp_upsert_scene_fragment`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: authorization("pull-request-key"),
+      },
+      body: JSON.stringify(fragmentInput),
+    });
+    assert.equal(legacyResponse.status, 200);
+  } finally {
+    await relay.close();
+  }
+});
+
 test("returns an explicit storage error without broadcasting an uncommitted frame", async () => {
   class FailingStore extends InMemoryRelayStateStore {
     public override async commitApp(_app: StoredRelayApp): Promise<void> {

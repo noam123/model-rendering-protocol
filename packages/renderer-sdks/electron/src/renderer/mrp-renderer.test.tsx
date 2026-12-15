@@ -28,6 +28,9 @@ const fragments: SceneFragmentDescriptor[] = [
     lastPublishedAt: "2026-07-30T10:00:00.000Z",
   },
 ];
+const teamsOverviewElement = elements[0]!;
+const teamsDetailElement = elements[1]!;
+const teamsOverviewFragment = fragments[0]!;
 
 test("filters every element owned by a hidden fragment", () => {
   assert.deepEqual(
@@ -72,4 +75,43 @@ test("renders labeled scene tabs in app-profile order", () => {
   assert.ok(markup.indexOf("Overview") < markup.indexOf("Work Items"));
   assert.match(markup, /aria-label="App scenes"/);
   assert.match(markup, /class="mrp-scene-pane"/);
+});
+
+test("makes an overview widget clickable when the same producer owns one detail scene", () => {
+  const detailFragment = {
+    ...teamsOverviewFragment,
+    fragmentId: "teams-detail",
+    elementIds: ["teams.detail"],
+  };
+  const markup = renderToStaticMarkup(
+    <MrpRenderer
+      appId="dev-cockpit"
+      primarySceneId="scene.overview"
+      sceneIds={["scene.overview", "scene.teams"]}
+      scenes={[
+        {
+          sceneId: "scene.overview",
+          label: "Overview",
+          updatedAt: "2026-12-14T08:00:00.000Z",
+          sequence: 1,
+          elements: [teamsOverviewElement],
+          fragments: [teamsOverviewFragment],
+          layout: { type: "stack" },
+        },
+        {
+          sceneId: "scene.teams",
+          label: "Teams",
+          updatedAt: "2026-12-14T08:00:00.000Z",
+          sequence: 1,
+          elements: [teamsDetailElement],
+          fragments: [detailFragment],
+          layout: { type: "stack" },
+        },
+      ]}
+    />,
+  );
+
+  assert.match(markup, /class="mrp-widget mrp-widget--standard mrp-widget--secondary mrp-widget--clickable "/);
+  assert.match(markup, /tabindex="0"/);
+  assert.match(markup, /aria-label="Open Teams tab"/);
 });

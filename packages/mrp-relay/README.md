@@ -82,7 +82,8 @@ CLI settings are read in [src/main.ts:3](./src/main.ts#L3):
 | `MRP_RELAY_PORT`         | `47821`                                                                         |
 | `MRP_RELAY_STORAGE_MODE` | `durable`; set `ephemeral` only for disposable runs.                            |
 | `MRP_HOME`               | `~/.mrp`; durable snapshots use `relay/apps/<app-id>/snapshot.json`.            |
-| `MRP_API_KEYS`           | Optional comma-separated producer/consumer keys.                                |
+| `MRP_API_KEYS`           | Optional comma-separated consumer and legacy compatibility keys.                |
+| `MRP_PRODUCER_API_KEYS`  | Optional JSON object mapping each producer ID to one key or a key array.        |
 | `MRP_ADMIN_API_KEYS`     | Separate comma-separated administrator keys; empty disables inventory/deletion. |
 
 After building core and the relay, start from the repository root:
@@ -95,7 +96,10 @@ The workspace `npm start` script instead reads a package-local `.env`; use
 [.env.example](./.env.example) as its configuration template
 ([package.json:19](./package.json#L19)).
 No-auth operation is for local development. Do not expose it remotely without authentication
-and HTTPS/WSS termination; scoped credentials and tenant isolation remain future hardening.
+and HTTPS/WSS termination. When `MRP_PRODUCER_API_KEYS` is configured, native fragment
+publication and `mrp_upsert_scene_fragment` require a key explicitly assigned to the payload's
+`producerId`; a broad `MRP_API_KEYS` credential cannot bypass that binding. Tenant isolation,
+short-lived credentials, and consumer scoping remain future hardening.
 
 ## Development and Limitations
 
@@ -105,8 +109,9 @@ npm run test --workspace @mrp/relay
 npm run typecheck --workspace @mrp/relay
 ```
 
-Tests cover publication, app isolation, one-socket multi-scene delivery, WebSocket
-authentication, administrator separation, atomic failure, and restart recovery
+Tests cover publication, producer-identity credential binding, app isolation, one-socket
+multi-scene delivery, WebSocket authentication, administrator separation, atomic failure,
+and restart recovery
 ([src/server.auth.test.ts:117](./src/server.auth.test.ts#L117)).
 
 The packaged CLI persists latest canonical state by default. Programmatic runtimes require an
@@ -117,6 +122,7 @@ recovery, but producer interaction routing remains incomplete.
 ## Related Documentation
 
 - [Durable relay storage](../../docs/features/components/mrp-relay/2026-11-12-durable-relay-storage.md)
+- [Scoped producer credentials](../../docs/features/components/mrp-relay/2026-12-09-scoped-producer-credentials.md)
 - [Producer-authoritative interactions](../../docs/features/cross-component/2026-11-12-producer-authoritative-interactions/)
 - [Local automation flow](../../docs/features/cross-component/2026-11-12-local-automation-mcp-flow/)
 - [Simplified multi-scene protocol](../../docs/features/cross-component/2026-11-30-simplified-multi-scene-protocol/)

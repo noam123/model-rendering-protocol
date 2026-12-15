@@ -33,8 +33,10 @@ const api: MrpPreloadApi = {
     return liveState ?? emptyState;
   },
   async sendInteractionEvent(_event: MrpInteractionEvent): Promise<MrpConsumerActionResult> {
-    // Placeholder producer roundtrip for scaffold mode.
-    return { status: "accepted" };
+    return {
+      status: "rejected",
+      detail: "Producer-authoritative interaction routing is not implemented.",
+    };
   },
   async removeSceneFragment(request: RemoveSceneFragmentRequest): Promise<MrpConsumerActionResult> {
     return ipcRenderer.invoke(IPC_REMOVE_SCENE_FRAGMENT, request);

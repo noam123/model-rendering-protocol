@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
 import { UpsertSceneFragmentInputSchema, type MrpMessage, type UpsertSceneFragmentInput } from "@mrp/core";
 import { WebSocketServer } from "ws";
-import { validateApiKey } from "./auth/auth-utils.js";
+import { validateApiKey, validateProducerApiKey } from "./auth/auth-utils.js";
 import { RelayStateStorageError } from "./errors/storage/relay-state-storage-error.js";
 import { createSnapshotKeyframe, extractBearerKey, readJsonBody, sendJson } from "./server/server-utils.js";
 import { resolveToolHandlerName } from "./tools/tool-handler-utils.js";
@@ -16,6 +16,8 @@ export async function startMrpRelayServer(options: MrpRelayServerOptions) {
   const host = options.host ?? "127.0.0.1";
   const port = options.port ?? 47_821;
   const apiKeys = options.apiKeys ?? [];
+  const producerApiKeys = options.producerApiKeys ?? {};
+  const hasScopedProducerAuthentication = Object.keys(producerApiKeys).length > 0;
   const adminApiKeys = options.adminApiKeys ?? [];
   const webSockets = new WebSocketServer({ noServer: true });
 
@@ -34,6 +36,10 @@ export async function startMrpRelayServer(options: MrpRelayServerOptions) {
       const toolMatch = /^\/tools\/([^/]+)$/.exec(url.pathname);
       const isFragmentUpsert = request.method === "PUT" && fragmentMatch;
       const isToolCall = request.method === "POST" && toolMatch;
+      const externalToolName = toolMatch?.[1];
+      const toolHandlerName = externalToolName ? resolveToolHandlerName(externalToolName) : undefined;
+      const isScopedPublicationTool =
+        isToolCall && toolHandlerName === "mrpUpsertSceneFragment" && hasScopedProducerAuthentication;
       if (!isFragmentInventory && !isFragmentDelete && !isFragmentUpsert && !isToolCall) {
         sendJson(response, 404, { error: "not_found" });
         return;
@@ -49,7 +55,7 @@ export async function startMrpRelayServer(options: MrpRelayServerOptions) {
           sendJson(response, 401, { error: "unauthorized" });
           return;
         }
-      } else if (apiKeys.length > 0) {
+      } else if (!isFragmentUpsert && !isScopedPublicationTool && apiKeys.length > 0) {
         const key = extractBearerKey(request, url);
         if (!validateApiKey(key, apiKeys)) {
           sendJson(response, 401, { error: "unauthorized" });
@@ -116,12 +122,18 @@ export async function startMrpRelayServer(options: MrpRelayServerOptions) {
           });
           return;
         }
+        const key = extractBearerKey(request, url);
+        const authorized = hasScopedProducerAuthentication
+          ? validateProducerApiKey(key, input.fragment.producerId, producerApiKeys)
+          : apiKeys.length === 0 || validateApiKey(key, apiKeys);
+        if (!authorized) {
+          sendJson(response, 401, { error: "unauthorized_producer" });
+          return;
+        }
         sendJson(response, 200, await runtime.handlers.mrpUpsertSceneFragment(input));
         return;
       }
 
-      const externalToolName = toolMatch?.[1];
-      const toolHandlerName = externalToolName ? resolveToolHandlerName(externalToolName) : undefined;
       if (!toolHandlerName) {
         sendJson(response, 404, {
           error: "unknown_tool",
@@ -131,6 +143,14 @@ export async function startMrpRelayServer(options: MrpRelayServerOptions) {
       }
 
       const input = await readJsonBody(request);
+      if (toolHandlerName === "mrpUpsertSceneFragment" && hasScopedProducerAuthentication) {
+        const publication = UpsertSceneFragmentInputSchema.parse(input) as UpsertSceneFragmentInput;
+        const key = extractBearerKey(request, url);
+        if (!validateProducerApiKey(key, publication.fragment.producerId, producerApiKeys)) {
+          sendJson(response, 401, { error: "unauthorized_producer" });
+          return;
+        }
+      }
       const handler = runtime.handlers[toolHandlerName];
       sendJson(response, 200, { result: await handler(input) });
     } catch (error) {

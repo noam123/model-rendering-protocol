@@ -22,6 +22,7 @@ local creation date. Date prefixes do not change when documents are updated.
 - [MRP protocol specification v0.2](./architecture/2026-11-30-mrp-spec-v0.2.md)
 - [Component map and automation-to-rendering flow](./architecture/2026-11-12-component-map-and-automation-flow.md)
 - [MCP and MRP boundary](./architecture/2026-11-12-mcp-and-mrp.md)
+- [Boardstate and A2UI gap map](./architecture/2026-12-09-boardstate-a2ui-gap-map.md)
 - [Automation artifacts and personal task state (historical overlay baseline)](./architecture/2026-11-12-automation-artifacts-and-personal-task-state.md)
 - [Attention Scheduler (current design; working name)](./architecture/2026-11-23-attention-context-scheduler.md)
 - [Attention Scheduler roadmap (model-free-first proposal)](./planning/2026-11-26-attention-scheduler-roadmap.md)

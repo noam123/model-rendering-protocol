@@ -5,6 +5,14 @@ fragments from independent automation producers. Each automation remains respons
 normal report, domain data, and side effects; MRP provides an additive output path that
 validates, retains, composes, delivers, and renders generic UI primitives.
 
+## Demo
+
+[![Copilot publishes a synthetic automation fragment through the MRP relay and the Desktop dashboard updates](./docs/assets/mrp-copilot-dashboard-demo.gif)](./docs/assets/mrp-copilot-dashboard-demo.mp4)
+
+The public-safe replay starts with a GitHub Copilot automation prompt and tool receipt, then
+moves from a compact monitored KPI summary to a detailed trend and service-level table.
+[Watch the higher-quality MP4](./docs/assets/mrp-copilot-dashboard-demo.mp4).
+
 ```text
 automation -> MRP MCP service -> relay -> client SDK
 ```
@@ -25,6 +33,13 @@ dashboard and composition runtime, not as a universal rendering standard. Its cu
 the combination of independent producer ownership, retained canonical composition, and
 additive scheduled publication. Planned capabilities are identified explicitly rather than
 presented as implemented behavior.
+
+MRP does not replace generative-UI protocols such as
+[A2UI](https://a2ui.org/specification/v1.0-a2ui/) or dashboard runtimes such as
+[Boardstate](https://github.com/100yenadmin/boardstate). Its narrower boundary is that one
+credentialed producer may replace only its own retained fragment without receiving authority
+to rewrite the shared dashboard. See the
+[Boardstate and A2UI gap map](./docs/architecture/2026-12-09-boardstate-a2ui-gap-map.md).
 
 ## Quick Start
 
@@ -72,7 +87,7 @@ Each package/app has its own purpose, high-level design, boundaries, and develop
 | [`@mrp/core`](./packages/mrp-core/README.md)                                       | Shared protocol contracts, validation, scene state, and transport utilities. |
 | [`@mrp/producer-sdk`](./packages/mrp-producer-sdk/README.md)                       | Typed fragment publication to the relay with bounded retries.                |
 | [`@mrp/mcp-service`](./packages/mrp-mcp-service/README.md)                         | Publication-only MCP adapter for automation hosts.                           |
-| [`@mrp/relay`](./packages/mrp-relay/README.md)                                     | App-scoped scene composition, in-memory retention, and WebSocket delivery.   |
+| [`@mrp/relay`](./packages/mrp-relay/README.md)                                     | App-scoped scene composition, durable retention, and WebSocket delivery.     |
 | [`@mrp/app-manager`](./packages/mrp-app-manager/README.md)                         | Local consumer profile validation and persistence.                           |
 | [`@mrp/app-manager-mcp-service`](./packages/mrp-app-manager-mcp-service/README.md) | Local stdio MCP tools for profile authoring.                                 |
 | [`@mrp/electron-sdk`](./packages/renderer-sdks/electron/README.md)                 | Reusable Electron lifecycle and semantic dashboard rendering.                |
@@ -83,6 +98,7 @@ Each package/app has its own purpose, high-level design, boundaries, and develop
 - [Documentation index](./docs/README.md)
 - [Protocol specification v0.2](./docs/architecture/2026-11-30-mrp-spec-v0.2.md)
 - [MCP and MRP architecture](./docs/architecture/2026-11-12-mcp-and-mrp.md)
+- [Boardstate and A2UI gap map](./docs/architecture/2026-12-09-boardstate-a2ui-gap-map.md)
 - [Automation integration guide](./docs/setup/2026-11-12-automation-integration-guide.md)
 - [Feature documentation](./docs/features/README.md)
 - [Consumer app profiles](./docs/features/cross-component/2026-11-12-consumer-app-profiles/)

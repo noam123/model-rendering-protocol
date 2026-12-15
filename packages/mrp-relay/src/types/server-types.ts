@@ -1,11 +1,15 @@
 import type { MrpServerRuntime } from "./runtime-types.js";
 
+export type ProducerApiKeyMap = Record<string, string[]>;
+
 /** Host, port, authentication, and explicit runtime dependencies for the relay. */
 export interface MrpRelayServerOptions {
   host?: string;
   port?: number;
-  /** When non-empty, publication, compatibility-tool, and WebSocket endpoints require a matching key. */
+  /** Consumer and unscoped compatibility-tool credentials. */
   apiKeys?: string[];
+  /** Producer-scoped publication credentials keyed by the exact producer ID. */
+  producerApiKeys?: ProducerApiKeyMap;
   /** Administrator credentials for inventory and canonical deletion. */
   adminApiKeys?: string[];
   runtime: MrpServerRuntime;

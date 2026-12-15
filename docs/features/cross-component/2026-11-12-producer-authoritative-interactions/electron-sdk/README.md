@@ -1,6 +1,7 @@
 # Electron SDK Interaction Responsibility
 
-**Status:** Navigation is implemented; invoke and reorder controls are deferred.  
+**Status:** Navigation is implemented; invoke and reorder controls are deferred. Unsupported
+producer roundtrips fail explicitly instead of returning success-shaped scaffold results.
 **Global feature:** [Producer-Authoritative Interactions](../README.md).
 
 `@mrp/electron-sdk` renders only interactions advertised by negotiated capabilities, captures
@@ -14,3 +15,7 @@ The consumer must not receive producer credentials, resolve domain destinations,
 optimistic reorder/invoke result as canonical. Invoke and reorder controls require completed
 schema, relay routing, and capability negotiation before activation. Future tests cover event
 payloads, unsupported actions, stale results, accessibility, and authoritative rerendering.
+
+`sendInteractionEvent` currently returns a rejected result with an explicit implementation
+detail. This preserves the public API shape without claiming that a domain mutation or
+producer acknowledgement occurred.
