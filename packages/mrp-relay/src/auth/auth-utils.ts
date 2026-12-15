@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ProducerApiKeyMap } from "../types/server-types.js";
 
 const ProducerApiKeyConfigurationSchema = z.record(
+  z.string(),
   z.union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)]),
 );
 
