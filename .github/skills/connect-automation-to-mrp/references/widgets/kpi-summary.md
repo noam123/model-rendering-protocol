@@ -29,6 +29,7 @@ requested hierarchy.
 | `primary`     | Exactly one metric child containing the dominant label, numeric value, and optional unit |
 | `subtitle`    | Optional text child containing short supporting context                                  |
 | `description` | Optional text child containing additional context                                        |
+| `alert`       | Optional text child containing a producer-evaluated condition or unavailable-data message |
 
 ## Payload
 
@@ -67,6 +68,11 @@ requested hierarchy.
 ```
 
 The descriptor never selects typography, coordinates, columns, spans, or responsive behavior.
+An alert may declare text `style: "error"` when the producer has confirmed the agreed error
+condition. The consumer maps that intent to its theme. An unavailable observation is not a
+confirmed error or a zero; use the confirmed unavailable-data message and semantic treatment.
+The [alert-policy questions](../../SKILL.md#required-design-clarification) determine triggers,
+timing, placement, clearing, and missing-data behavior before an automation is changed.
 
 ## Capability and Confirmation
 

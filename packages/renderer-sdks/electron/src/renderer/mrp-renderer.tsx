@@ -10,6 +10,7 @@ import { KpiSummaryWidget } from "./widgets/KpiSummaryWidget.js";
 import { MetricGroupWidget } from "./widgets/MetricGroupWidget.js";
 import { MetricWidget } from "./widgets/MetricWidget.js";
 import { TableWidget } from "./widgets/TableWidget.js";
+import { tableSortStorageKey } from "./widgets/table-widget-utils.js";
 import { TextWidget } from "./widgets/TextWidget.js";
 import { rendererThemeRegistry } from "./themes/registry.js";
 import {
@@ -162,7 +163,7 @@ function OperationalStatusBanner({
   );
 }
 
-function renderElement(element: SceneElement): JSX.Element | null {
+function renderElement(element: SceneElement, appId: string | null, sceneId: string | null): JSX.Element | null {
   switch (element.type) {
     case "metric":
       return <MetricWidget element={element} />;
@@ -170,8 +171,10 @@ function renderElement(element: SceneElement): JSX.Element | null {
       return <MetricGroupWidget element={element} />;
     case "kpi-summary":
       return <KpiSummaryWidget element={element} />;
-    case "table":
-      return <TableWidget element={element} />;
+    case "table": {
+      const preferenceKey = tableSortStorageKey(appId, sceneId, element.id);
+      return <TableWidget key={preferenceKey ?? element.id} element={element} preferenceKey={preferenceKey} />;
+    }
     case "text":
       return <TextWidget element={element} />;
     default:
@@ -597,6 +600,25 @@ export function MrpRenderer({
     activateFragmentScene(fragment, targetSceneId);
   }
 
+  function renderFragmentActions(fragment: SceneFragmentDescriptor): JSX.Element {
+    return (
+      <div className="mrp-widget-toolbar__actions">
+        <button
+          type="button"
+          className="mrp-fragment-menu"
+          aria-label={`Manage ${fragment.label}`}
+          title={`Manage ${fragment.label}`}
+          onClick={() => {
+            setManagedFragment(fragment);
+            setRemovalError(null);
+          }}
+        >
+          ×
+        </button>
+      </div>
+    );
+  }
+
   return (
     <main
       className={[
@@ -762,29 +784,18 @@ export function MrpRenderer({
                         onKeyDown={(event) => updateGridPlacementFromKeyboard(event, placement, "move")}
                       >
                         <span aria-hidden="true">:::</span>
-                        {fragment.label}
+                        <span className="mrp-fragment-card__label">{fragment.label}</span>
                         {hasUnseenUpdate ? (
                           <span className="mrp-update-indicator" aria-label="New update" title="New update" />
                         ) : null}
                       </button>
-                      <button
-                        type="button"
-                        className="mrp-fragment-menu"
-                        aria-label={`Manage ${fragment.label}`}
-                        title={`Manage ${fragment.label}`}
-                        onClick={() => {
-                          setManagedFragment(fragment);
-                          setRemovalError(null);
-                        }}
-                      >
-                        ×
-                      </button>
+                      {renderFragmentActions(fragment)}
                     </header>
                     <div className="mrp-fragment-card__content">
                       {fragmentElements.map((element) => (
                         <div className="mrp-fragment-card__element" key={element.id}>
                           <OperationalStatusBanner status={element.status} placement="widget" />
-                          {renderElement(element)}
+                          {renderElement(element, appId, sceneId)}
                           <DataTimestamp timestamp={element.metadata?.dataAsOf} />
                         </div>
                       ))}
@@ -845,29 +856,16 @@ export function MrpRenderer({
                     : {})}
                   style={placementStyle}
                 >
-                  {hasUnseenUpdate ? (
-                    <span
-                      className="mrp-update-indicator mrp-update-indicator--widget"
-                      aria-label="New update"
-                      title="New update"
-                    />
-                  ) : null}
                   {fragment ? (
-                    <button
-                      type="button"
-                      className="mrp-fragment-menu"
-                      aria-label={`Manage ${fragment.label}`}
-                      title={`Manage ${fragment.label}`}
-                      onClick={() => {
-                        setManagedFragment(fragment);
-                        setRemovalError(null);
-                      }}
-                    >
-                      ×
-                    </button>
+                    <header className="mrp-widget-toolbar">
+                      {hasUnseenUpdate ? (
+                        <span className="mrp-update-indicator" aria-label="New update" title="New update" />
+                      ) : null}
+                      {renderFragmentActions(fragment)}
+                    </header>
                   ) : null}
                   <OperationalStatusBanner status={element.status} placement="widget" />
-                  {renderElement(element)}
+                  {renderElement(element, appId, sceneId)}
                   <DataTimestamp timestamp={element.metadata?.dataAsOf} />
                 </section>
               );

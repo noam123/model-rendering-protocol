@@ -6,7 +6,8 @@
 
 `@mrp/electron-sdk` advertises `kpi-summary`, dispatches the element to
 `KpiSummaryWidget`, resolves children by slot name, and renders the primary metric with
-subordinate subtitle and description positions.
+subordinate subtitle and description positions plus an optional alert. Producer-declared
+error styling is preserved; see [semantic alert emphasis](../../2026-12-16-semantic-alert-emphasis/).
 
 The widget does not rely on child array order and does not accept producer layout metadata.
 Schema validation guarantees the primary child before rendering; the renderer still returns

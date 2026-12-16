@@ -2,9 +2,10 @@
 
 > Component records: [`mrp-core`](./mrp-core/) and [`electron-sdk`](./electron-sdk/).
 
-**Status:** Implemented as a slot-addressed composite in MRP v0.2. Repository descriptor and
-tests are migrated. Real Work Items automation prompt migration and live acceptance require
-separate approval.
+**Status:** Implemented as a slot-addressed composite in MRP v0.2. Repository descriptors and
+tests include optional alerts. The confirmed Work Items producer mapping is tracked in
+[Semantic alert emphasis](../2026-12-16-semantic-alert-emphasis/); real producer execution
+and live acceptance remain separate from library validation.
 
 **Owner boundary:** `@mrp/core` owns the portable element contract and validation.
 `@mrp/electron-sdk` owns accessible native rendering. The authoring skill maps
@@ -19,6 +20,7 @@ A KPI Summary renders one dominant metric with optional subordinate text:
 | `primary`     | Exactly one | `metric` |
 | `subtitle`    | Zero or one | `text`   |
 | `description` | Zero or one | `text`   |
+| `alert`       | Zero or one | `text`   |
 
 Slots are named and order-independent. The Electron widget owns their fixed visual placement;
 producers provide no coordinates, spans, typography, or nested layout.
@@ -30,6 +32,7 @@ For Work Items, the intended mapping is:
 | `primary`     | Active plus In Progress count, labeled `Active` |
 | `subtitle`    | New work-item count                             |
 | `description` | Current sprint date range                       |
+| `alert`       | Confirmed overdue count or unavailable-data message |
 
 ## Ownership
 
@@ -44,7 +47,9 @@ For Work Items, the intended mapping is:
 
 - Dedicated `kpi-summary` composite.
 - Required primary metric.
-- Optional subtitle and description text.
+- Optional subtitle, description, and alert text. See
+  [Semantic alert emphasis](../2026-12-16-semantic-alert-emphasis/) for producer-owned
+  conditions and native error coloring.
 - Rejection of duplicate, missing, wrong-type, and flat v0.1 fields.
 - Electron renderer that resolves by slot name instead of child order.
 - Compact fragment-card rendering that keeps the primary metric and supporting slots visible
@@ -67,7 +72,7 @@ card.
 
 ## Deferred Scope
 
-- Real automation prompt changes and execution.
+- Further producer-specific changes and real automation execution.
 - Additional narrow-width visual acceptance against the Cockpit design.
 - Other renderer implementations.
 - Additional composite widgets without a concrete use case.

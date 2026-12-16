@@ -161,3 +161,41 @@ test("rejects flat v0.1 KPI summary fields", () => {
 
   assert.equal(result.success, false);
 });
+
+test("preserves an optional semantic KPI alert and rejects duplicate alert slots", () => {
+  const primary = {
+    slot: "primary",
+    element: { id: "service.count", type: "metric", label: "Services", value: 4 },
+  };
+  const alert = {
+    slot: "alert",
+    element: { id: "service.alert", type: "text", content: "One service needs attention", style: "error" },
+  };
+  const element = { id: "service.summary", type: "kpi-summary", children: [alert, primary] };
+  assert.deepEqual(SceneElementSchema.parse(element), element);
+  assert.equal(KpiSummaryElementSchema.safeParse({ ...element, children: [primary, alert, alert] }).success, false);
+  assert.equal(
+    KpiSummaryElementSchema.safeParse({ ...element, children: [primary, { ...alert, element: primary.element }] })
+      .success,
+    false,
+  );
+});
+
+test("preserves semantic table-row error emphasis and rejects arbitrary styling", () => {
+  const element = {
+    id: "service.table",
+    type: "table",
+    columns: [{ id: "service", label: "Service", type: "string" }],
+    rows: [
+      { id: "one", service: "One", style: "error" },
+      { id: "two", service: "Two" },
+    ],
+  };
+  assert.deepEqual(SceneElementSchema.parse(element), element);
+  for (const style of ["red", "warning", { color: "red" }]) {
+    assert.equal(
+      SceneElementSchema.safeParse({ ...element, rows: [{ id: "one", service: "One", style }] }).success,
+      false,
+    );
+  }
+});

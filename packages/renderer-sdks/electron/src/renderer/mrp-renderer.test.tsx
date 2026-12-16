@@ -114,4 +114,47 @@ test("makes an overview widget clickable when the same producer owns one detail 
   assert.match(markup, /class="mrp-widget mrp-widget--standard mrp-widget--secondary mrp-widget--clickable "/);
   assert.match(markup, /tabindex="0"/);
   assert.match(markup, /aria-label="Open Teams tab"/);
+  assert.doesNotMatch(markup, /mrp-fragment-refresh|>Refresh<\/button>/);
+});
+
+test("places fragment actions in a toolbar before table headers without adding chrome to unowned widgets", () => {
+  const table: SceneElement = {
+    id: "work-items.table",
+    type: "table",
+    columns: [
+      { id: "priority", label: "Priority", type: "number" },
+      { id: "dueDate", label: "Due date", type: "datetime" },
+    ],
+    rows: [{ id: "item", priority: 1, dueDate: "2026-12-20" }],
+  };
+  const scene = {
+    sceneId: "scene.work-items",
+    label: "Work Items",
+    updatedAt: null,
+    sequence: 1,
+    elements: [table],
+    layout: { type: "stack" as const },
+  };
+  const render = (owned: boolean) =>
+    renderToStaticMarkup(
+      <MrpRenderer
+        appId="dev-cockpit"
+        primarySceneId={scene.sceneId}
+        sceneIds={[scene.sceneId]}
+        scenes={[
+          {
+            ...scene,
+            fragments: owned ? [{ ...teamsOverviewFragment, label: "Work Items", elementIds: [table.id] }] : [],
+          },
+        ]}
+      />,
+    );
+  const ownedMarkup = render(true);
+  assert.match(
+    ownedMarkup,
+    /<header class="mrp-widget-toolbar"><div class="mrp-widget-toolbar__actions">.*aria-label="Manage Work Items".*<\/header><section><table>/,
+  );
+  assert.ok(ownedMarkup.indexOf("</header>") < ownedMarkup.indexOf("<thead>"));
+  assert.doesNotMatch(ownedMarkup, /mrp-fragment-refresh|mrp-refresh-error/);
+  assert.doesNotMatch(render(false), /mrp-widget-toolbar/);
 });

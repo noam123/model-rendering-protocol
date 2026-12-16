@@ -64,7 +64,8 @@ export interface MetricGroupElement extends BaseElement {
 export type KpiSummaryChild =
   | { slot: "primary"; element: MetricElement }
   | { slot: "subtitle"; element: TextElement }
-  | { slot: "description"; element: TextElement };
+  | { slot: "description"; element: TextElement }
+  | { slot: "alert"; element: TextElement };
 
 /**
  * One dominant value with subordinate facts. Consumers preserve this hierarchy
@@ -118,6 +119,8 @@ export interface LinkValue {
 export interface TableRow {
   /** Stable row identifier */
   id?: string;
+  /** Producer-declared semantic emphasis; never a consumer-inferred business rule. */
+  style?: "error";
   [key: string]: unknown;
 }
 
@@ -324,6 +327,10 @@ export const KpiSummaryElementSchema = z
             slot: z.literal("description"),
             element: TextElementSchema.strict(),
           }),
+          z.object({
+            slot: z.literal("alert"),
+            element: TextElementSchema.strict(),
+          }),
         ]),
       )
       .min(1),
@@ -341,7 +348,7 @@ export const KpiSummaryElementSchema = z
         message: "kpi-summary requires exactly one primary child",
       });
     }
-    for (const slot of ["subtitle", "description"]) {
+    for (const slot of ["subtitle", "description", "alert"]) {
       if ((counts.get(slot) ?? 0) > 1) {
         context.addIssue({
           code: z.ZodIssueCode.custom,
@@ -381,7 +388,7 @@ const TableElementSchema = z.object({
       type: z.enum(["string", "number", "boolean", "datetime", "link"]),
     }),
   ),
-  rows: z.array(z.object({ id: z.string().optional() }).catchall(z.unknown())),
+  rows: z.array(z.object({ id: z.string().optional(), style: z.literal("error").optional() }).catchall(z.unknown())),
 });
 
 const GraphElementSchema = z.object({

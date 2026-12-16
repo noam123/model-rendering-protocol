@@ -40,13 +40,14 @@ button {
   --mrp-warning: #f2b84b;
   --mrp-warning-surface: rgba(112, 76, 17, 0.34);
   --mrp-radius: 10px;
+  --mrp-page-inset: 16px;
 
   display: grid;
   grid-template-columns: clamp(132px, 22vw, 210px) minmax(0, 1fr);
   align-items: start;
   gap: 14px;
   min-height: 100vh;
-  padding: 16px;
+  padding: var(--mrp-page-inset);
   color: var(--mrp-text);
   background: linear-gradient(180deg, var(--mrp-bg-start) 0%, var(--mrp-bg-end) 100%);
 }
@@ -54,12 +55,12 @@ button {
 .mrp-navigation-row {
   display: flex;
   position: sticky;
-  top: 16px;
+  top: var(--mrp-page-inset);
   align-self: start;
   align-items: stretch;
   flex-direction: column;
   gap: 6px;
-  height: calc(100vh - 32px);
+  height: calc(100vh - var(--mrp-page-inset) * 2);
   padding: 4px;
   overflow: hidden;
   border: 1px solid var(--mrp-border);
@@ -183,11 +184,11 @@ button {
 }
 
 .mrp-density--compact {
-  padding: 12px;
+  --mrp-page-inset: 12px;
 }
 
 .mrp-density--spacious {
-  padding: 22px;
+  --mrp-page-inset: 22px;
 }
 
 .mrp-navigation {
@@ -345,6 +346,8 @@ button {
 }
 
 .mrp-fragment-card {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   min-width: 0;
   overflow: hidden;
@@ -360,6 +363,7 @@ button {
 .mrp-fragment-card__header {
   align-items: center;
   display: flex;
+  flex: 0 0 auto;
   gap: 0.4rem;
   justify-content: space-between;
   margin: -0.25rem -0.25rem 0.4rem;
@@ -372,6 +376,7 @@ button {
   color: var(--mrp-muted);
   cursor: grab;
   display: flex;
+  flex: 1;
   font: inherit;
   font-size: 0.78rem;
   font-weight: 600;
@@ -389,8 +394,15 @@ button {
   opacity: 0.45;
 }
 
+.mrp-fragment-card__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .mrp-fragment-card__content {
-  height: calc(100% - 1.5rem);
+  flex: 1;
+  min-height: 0;
   overflow: auto;
 }
 
@@ -505,20 +517,26 @@ button {
   font-weight: 700;
 }
 
-.mrp-update-indicator--widget {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 1;
+.mrp-widget-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin-bottom: 8px;
+}
+
+.mrp-widget-toolbar__actions {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 6px;
+  margin-inline-start: auto;
 }
 
 .mrp-fragment-menu {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 1;
-  width: 24px;
-  height: 24px;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
   padding: 0;
   color: var(--mrp-muted);
   border: 1px solid transparent;
@@ -717,6 +735,43 @@ button {
 
 .mrp-widget a:hover {
   text-decoration: underline;
+}
+
+.mrp-table-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.mrp-table-sort:focus-visible {
+  outline: 2px solid var(--mrp-accent);
+  outline-offset: 3px;
+}
+
+.mrp-table-sort-notice {
+  color: var(--mrp-warning);
+}
+
+.mrp-widget .mrp-table-row--error {
+  background: var(--mrp-error-surface);
+}
+
+.mrp-widget .mrp-table-row--error td,
+.mrp-widget .mrp-table-row--error a,
+.mrp-kpi-summary .mrp-text--error {
+  color: var(--mrp-error);
+}
+
+.mrp-kpi-summary__alert {
+  margin: 12px 0 0;
+  font-size: clamp(0.85rem, 2.5vw, 1.1rem);
 }
 
 .mrp-kpi-summary {

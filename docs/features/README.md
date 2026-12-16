@@ -40,6 +40,7 @@ global and component `README.md` entry points unchanged.
 | [Personal task queue (historical overlay baseline)](./cross-component/2026-11-12-personal-task-queue/)   | `electron-sdk`, `desktop-app`; baseline external source/orchestrator automations, not current scheduler ownership           |
 | [Producer-authoritative interactions](./cross-component/2026-11-12-producer-authoritative-interactions/) | `mrp-core`, `mrp-relay`, `mrp-producer-sdk`, `electron-sdk`                                                                 |
 | [Renderer SDK and Desktop app separation](./cross-component/2026-11-12-renderer-sdk-and-desktop-app/)    | `electron-sdk`, `desktop-app`                                                                                               |
+| [Semantic alert emphasis](./cross-component/2026-12-16-semantic-alert-emphasis/)                         | `mrp-core`, `electron-sdk`                                                                                                  |
 | [Simplified multi-scene protocol](./cross-component/2026-11-30-simplified-multi-scene-protocol/)         | `mrp-core`, `mrp-relay`, `mrp-producer-sdk`, `mrp-mcp-service`, `electron-sdk`, `desktop-app`                               |
 
 Related cross-feature proposal:
@@ -59,6 +60,7 @@ adds the model-free-first monorepo direction and its dependencies on generic MRP
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `electron-sdk` | [External link routing](./components/electron-sdk/2026-12-07-external-link-routing.md)                                       |
 | `electron-sdk` | [Fragment navigation and update attention](./components/electron-sdk/2026-12-14-fragment-navigation-and-update-attention.md) |
+| `electron-sdk` | [Sortable tables](./components/electron-sdk/2026-12-16-sortable-tables.md)                                                     |
 | `mrp-relay`    | [Durable relay storage](./components/mrp-relay/2026-11-12-durable-relay-storage.md)                                          |
 | `mrp-relay`    | [Scoped producer credentials](./components/mrp-relay/2026-12-09-scoped-producer-credentials.md)                              |
 

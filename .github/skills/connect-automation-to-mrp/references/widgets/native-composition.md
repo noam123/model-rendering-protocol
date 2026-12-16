@@ -31,6 +31,15 @@ Overview
 The resulting payload contains ordinary `metric-group`, `metric`, `text`, and `table` elements.
 It never contains `{ "type": "custom" }`.
 
+## Semantic Emphasis
+
+Follow the [alert-policy confirmation](../../SKILL.md#required-design-clarification) before
+mapping a business condition to presentation. The producer evaluates the confirmed condition
+from its existing data. It may mark a native table row with `style: "error"` or populate the
+KPI Summary's optional `alert` text slot with `style: "error"`. Do not send CSS, color values,
+date rules, or executable predicates. The renderer must not infer business conditions from
+column names, labels, or cell contents.
+
 If native composition still cannot preserve the required semantics, stop and offer either:
 
 1. a degraded supported composition; or

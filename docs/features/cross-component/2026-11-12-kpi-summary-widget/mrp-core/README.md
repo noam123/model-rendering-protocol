@@ -4,8 +4,8 @@
 
 **Global feature:** [KPI Summary Widget](../README.md).
 
-`@mrp/core` defines `KpiSummaryElement.children` as named `primary`, `subtitle`, and
-`description` slots. The primary child is a metric; optional children are text elements.
+`@mrp/core` defines `KpiSummaryElement.children` as named `primary`, `subtitle`,
+`description`, and `alert` slots. The primary child is a metric; optional children are text elements.
 
 The Zod schema requires exactly one primary slot, permits at most one optional slot of each
 kind, rejects wrong child types, and uses strict objects to reject the old flat

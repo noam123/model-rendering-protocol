@@ -105,7 +105,14 @@ Ask one focused question at a time only for decisions that remain unanswered:
 3. **Highlight semantics:** if a value or candidate is emphasized, confirm the exact measure,
    time window, ranking direction, and candidate set. Do not silently substitute monthly for
    weekly change, or rank beyond the existing report candidates.
-4. **Feasibility:** confirm that the design can use only already-collected data and advertised
+4. **Alert policy:** ask whether alerts are wanted, including an explicit **None** choice.
+   If wanted, confirm the source fields, trigger conditions, thresholds/boundaries and units,
+   aggregation, observation timing/timezone, message, placement, supported semantic severity,
+   and clearing/recovery condition. Confirm how missing, malformed, stale, or unavailable data
+   differs from a verified normal result. Include normal, triggered, recovered, and unavailable
+   examples in design confirmation. Producers own these rules; MRP only validates and renders
+   their semantic result. Choosing None does not disable operational failure reporting.
+5. **Feasibility:** confirm that the design can use only already-collected data and advertised
    consumer capabilities. Do not invent historical series, probabilities, or unsupported
    visualizations. Explain missing data and resolve a feasible alternative without adding
    source calls.
@@ -118,7 +125,7 @@ missing presentation decisions.
 changing scene subscriptions, or publishing any preview (including setup-only placeholders),
 present the complete proposed design and obtain confirmation. Include the overview/detail
 roles that apply, each `(appId, sceneId)` target and its authoritative label/layout/style,
-the element plan, and the exact role-to-existing-field mapping, including highlight semantics
+the element plan, and the exact role-to-existing-field mapping, including highlight and alert semantics
 and data limitations. Resolve missing decisions before confirmation; do not treat a partial
 answer as approval of the complete design. For multiple targets, preserve each existing
 authoritative shell and confirm each target separately as part of the complete plan.
