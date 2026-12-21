@@ -81,10 +81,18 @@ The package exports its host class, option types, capabilities, and theme regist
 | `connection`                  | Relay URL, app ID, primary scene ID, ordered scene IDs, and optional consumer and administrator credentials. |
 | `applicationName`, `icons`    | Host-owned identity and default icons.                                                                       |
 | `window`                      | Initial size, show-on-launch, and auto-hide behavior.                                                        |
-| `appearance`                  | Optional custom icons, managed settings paths, and theme override.                                           |
+| `appearance`                  | Optional local color mode/custom icons, managed settings paths, and independent theme ID override.           |
 | `layoutCustomization.enabled` | Opt into consumer-local scene card movement/resizing.                                                        |
 
 Options are defined in [src/main/mrp-consumer-application.ts:42](./src/main/mrp-consumer-application.ts#L42).
+
+The existing `appearance.allowIconCustomization` opt-in enables Appearance settings.
+Its Light / Dark / System / High contrast selector saves an app-local color override only
+after a successful write, applies to all scenes, and preserves icon preferences. Without
+an override, scene color schemes remain authoritative. System follows the OS dynamically;
+Restore icon defaults does not reset color mode. Load/save failures are visible.
+See [consumer-local color mode](../../../docs/features/components/electron-sdk/2026-12-21-local-color-mode.md)
+for persistence, IPC, isolation, and validation details.
 Hidden fragments and scene placements use app-and-scene-scoped renderer `localStorage`
 ([src/renderer/mrp-renderer.tsx:35](./src/renderer/mrp-renderer.tsx#L35)).
 The host must isolate Electron `userData` between profiles. The SDK itself does not

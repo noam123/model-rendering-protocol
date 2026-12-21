@@ -26,11 +26,26 @@ import {
 } from "./fragment-grid-layout-utils.js";
 import { collectUpdatedProducerIds, producerIdsForScene, resolveFragmentSceneId } from "./fragment-navigation-utils.js";
 import type { FragmentGridPlacement } from "../types/fragment-grid-layout-types.js";
+import type { MrpConsumerAppearanceUpdateResult, MrpConsumerColorScheme } from "../types/mrp-consumer-types.js";
 
 const HIDDEN_FRAGMENT_STORAGE_PREFIX = "mrp.hiddenFragments.";
 const FRAGMENT_GRID_STORAGE_PREFIX = "mrp.fragmentGrid.";
 const FRAGMENT_GRID_HINT_STORAGE_PREFIX = "mrp.fragmentGridHintDismissed.";
 const GRID_GAP = 12;
+const COLOR_MODE_CHOICES = [
+  {
+    value: "light",
+    label: "Light",
+    icon: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
+  },
+  { value: "dark", label: "Dark", icon: "M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z" },
+  { value: "system", label: "System", icon: "M3 4h18v13H3ZM12 17v4m-4 0h8" },
+  {
+    value: "high-contrast",
+    label: "High contrast",
+    icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0v18m0-14h5m-5 3h7m-7 3h7m-7 3h5",
+  },
+] as const;
 
 function hiddenFragmentStorageKey(appId: string, sceneId: string): string {
   return `${HIDDEN_FRAGMENT_STORAGE_PREFIX}${appId}.${sceneId}`;
@@ -255,6 +270,9 @@ export function MrpRenderer({
   > | null>(null);
   const [showAppearanceSettings, setShowAppearanceSettings] = useState(false);
   const [appearanceError, setAppearanceError] = useState<string | null>(null);
+  const [isUpdatingAppearance, setIsUpdatingAppearance] = useState(false);
+  const appearanceDialogRef = useRef<HTMLDialogElement>(null);
+  const appearanceUpdatePendingRef = useRef(false);
   const [fragmentGridPlacements, setFragmentGridPlacements] = useState<FragmentGridPlacement[]>([]);
   const [fragmentGridWidth, setFragmentGridWidth] = useState(0);
   const [fragmentGridHintDismissed, setFragmentGridHintDismissed] = useState(() =>
@@ -295,8 +313,26 @@ export function MrpRenderer({
   }, [appId, sceneId]);
 
   useEffect(() => {
-    void window.mrp.getAppearanceSettings().then(setAppearanceSettings);
+    let active = true;
+    void window.mrp.getAppearanceSettings().then(
+      (settings) => {
+        if (!active) return;
+        setAppearanceSettings(settings);
+        setAppearanceError(settings.loadError ?? null);
+      },
+      (error: unknown) => {
+        console.error("Failed to load appearance settings.", error);
+        if (active) setAppearanceError("Appearance settings could not be loaded. Reopen this app to try again.");
+      },
+    );
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    if (showAppearanceSettings) appearanceDialogRef.current?.showModal();
+  }, [showAppearanceSettings]);
 
   const fragmentByElementId = useMemo(() => {
     const result = new Map<string, SceneFragmentDescriptor>();
@@ -453,22 +489,42 @@ export function MrpRenderer({
     setRemovalError(result.detail ?? "The fragment could not be removed.");
   }
 
-  async function chooseAppearanceIcon(kind: "dock" | "tray"): Promise<void> {
+  async function updateAppearance(
+    update: () => Promise<MrpConsumerAppearanceUpdateResult>,
+    failureMessage: string,
+  ): Promise<void> {
+    if (appearanceUpdatePendingRef.current) return;
+    appearanceUpdatePendingRef.current = true;
+    setIsUpdatingAppearance(true);
     setAppearanceError(null);
-    const result = await window.mrp.chooseAppearanceIcon(kind);
-    setAppearanceSettings(result.settings);
-    if (result.status === "rejected") {
-      setAppearanceError(result.detail ?? "The icon could not be updated.");
+    try {
+      const result = await update();
+      setAppearanceSettings(result.settings);
+      setAppearanceError(
+        result.status === "rejected" ? (result.detail ?? failureMessage) : (result.settings.loadError ?? null),
+      );
+    } catch (error) {
+      console.error(failureMessage, error);
+      setAppearanceError(failureMessage);
+    } finally {
+      appearanceUpdatePendingRef.current = false;
+      setIsUpdatingAppearance(false);
     }
   }
 
-  async function resetAppearanceIcons(): Promise<void> {
-    setAppearanceError(null);
-    const result = await window.mrp.resetAppearanceIcons();
-    setAppearanceSettings(result.settings);
-    if (result.status === "rejected") {
-      setAppearanceError(result.detail ?? "The default icons could not be restored.");
-    }
+  function chooseAppearanceIcon(kind: "dock" | "tray"): Promise<void> {
+    return updateAppearance(() => window.mrp.chooseAppearanceIcon(kind), "The icon could not be updated.");
+  }
+
+  function resetAppearanceIcons(): Promise<void> {
+    return updateAppearance(() => window.mrp.resetAppearanceIcons(), "The default icons could not be restored.");
+  }
+
+  function setAppearanceColorScheme(colorScheme: MrpConsumerColorScheme): Promise<void> {
+    return updateAppearance(
+      () => window.mrp.setAppearanceColorScheme(colorScheme),
+      "The color mode could not be saved. Your previous appearance is unchanged.",
+    );
   }
 
   function startGridGesture(
@@ -627,7 +683,7 @@ export function MrpRenderer({
       className={[
         "mrp-consumer",
         rendererTheme.className,
-        `mrp-theme--${style?.colorScheme ?? "system"}`,
+        `mrp-theme--${appearanceSettings?.colorScheme ?? style?.colorScheme ?? "system"}`,
         `mrp-density--${style?.density ?? "comfortable"}`,
         `mrp-surface--${style?.surface ?? "cards"}`,
         `mrp-accent--${style?.accent ?? "neutral"}`,
@@ -668,7 +724,7 @@ export function MrpRenderer({
               title="Appearance settings"
               onClick={() => {
                 setShowAppearanceSettings(true);
-                setAppearanceError(null);
+                setAppearanceError(appearanceSettings.loadError ?? null);
               }}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -680,6 +736,11 @@ export function MrpRenderer({
         </div>
       ) : null}
       <div className="mrp-scene-pane">
+        {appearanceError && !showAppearanceSettings ? (
+          <p className="mrp-appearance-dialog__error" role="alert">
+            {appearanceError}
+          </p>
+        ) : null}
         <OperationalStatusBanner status={status} placement="scene" />
         {hiddenFragments.length > 0 ? (
           <section className="mrp-hidden-fragments">
@@ -907,8 +968,47 @@ export function MrpRenderer({
         </dialog>
       ) : null}
       {showAppearanceSettings && appearanceSettings ? (
-        <dialog className="mrp-appearance-dialog" open>
-          <h2>Appearance</h2>
+        <dialog
+          className="mrp-appearance-dialog"
+          ref={appearanceDialogRef}
+          aria-labelledby="mrp-appearance-heading"
+          onClose={() => setShowAppearanceSettings(false)}
+        >
+          <h2 id="mrp-appearance-heading">Appearance</h2>
+          <p>Choose how this app looks on this device. Saved color modes apply to all its scenes.</p>
+          <fieldset className="mrp-color-mode" aria-busy={isUpdatingAppearance} aria-describedby="mrp-color-mode-hint">
+            <legend>Color mode</legend>
+            <div className="mrp-color-mode__choices">
+              {COLOR_MODE_CHOICES.map((choice) => (
+                <label key={choice.value}>
+                  <input
+                    type="radio"
+                    name="mrp-color-mode"
+                    value={choice.value}
+                    aria-disabled={isUpdatingAppearance}
+                    checked={appearanceSettings.colorScheme === choice.value}
+                    onChange={() => void setAppearanceColorScheme(choice.value)}
+                  />
+                  <span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d={choice.icon} />
+                    </svg>
+                    {choice.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <p className="mrp-appearance-dialog__hint" id="mrp-color-mode-hint" role="status">
+            {isUpdatingAppearance
+              ? "Saving appearance..."
+              : appearanceSettings.colorScheme === "system"
+                ? "Following your device appearance."
+                : appearanceSettings.colorScheme
+                  ? `${COLOR_MODE_CHOICES.find((choice) => choice.value === appearanceSettings.colorScheme)?.label} is selected. Choose System to follow your device.`
+                  : "Using each scene's color mode. Choose a mode to apply it to all scenes."}
+          </p>
+          <h3>App icons</h3>
           <p>
             Custom PNG files are copied into this application's managed settings directory, so moving the original file
             will not break the icon.
@@ -918,7 +1018,7 @@ export function MrpRenderer({
               <strong>Dock icon</strong>
               <small>{appearanceSettings.dockIconSource}</small>
             </span>
-            <button type="button" onClick={() => void chooseAppearanceIcon("dock")}>
+            <button type="button" disabled={isUpdatingAppearance} onClick={() => void chooseAppearanceIcon("dock")}>
               Choose PNG...
             </button>
           </div>
@@ -927,7 +1027,7 @@ export function MrpRenderer({
               <strong>Menu-bar icon</strong>
               <small>{appearanceSettings.trayIconSource}</small>
             </span>
-            <button type="button" onClick={() => void chooseAppearanceIcon("tray")}>
+            <button type="button" disabled={isUpdatingAppearance} onClick={() => void chooseAppearanceIcon("tray")}>
               Choose PNG...
             </button>
           </div>
@@ -940,10 +1040,10 @@ export function MrpRenderer({
             </p>
           ) : null}
           <div className="mrp-appearance-dialog__actions">
-            <button type="button" onClick={() => void resetAppearanceIcons()}>
-              Restore defaults
+            <button type="button" disabled={isUpdatingAppearance} onClick={() => void resetAppearanceIcons()}>
+              Restore icon defaults
             </button>
-            <button type="button" onClick={() => setShowAppearanceSettings(false)}>
+            <button type="button" onClick={() => appearanceDialogRef.current?.close()}>
               Done
             </button>
           </div>

@@ -25,6 +25,7 @@ button {
 }
 
 .mrp-consumer {
+  color-scheme: dark;
   --mrp-bg-start: #161c22;
   --mrp-bg-end: #0e1216;
   --mrp-text: #e8edf2;
@@ -109,6 +110,7 @@ button {
 }
 
 .mrp-theme--light {
+  color-scheme: light;
   --mrp-bg-start: #f6f8fa;
   --mrp-bg-end: #edf1f5;
   --mrp-text: #1f2933;
@@ -139,6 +141,7 @@ button {
 
 @media (prefers-color-scheme: light) {
   .mrp-theme--system {
+    color-scheme: light;
     --mrp-bg-start: #f6f8fa;
     --mrp-bg-end: #edf1f5;
     --mrp-text: #1f2933;
@@ -148,6 +151,10 @@ button {
     --mrp-border: #d5dde5;
     --mrp-divider: #e1e7ed;
     --mrp-accent-surface: #dbeafe;
+    --mrp-error: #b4232c;
+    --mrp-error-surface: #fde8ea;
+    --mrp-warning: #8a5b00;
+    --mrp-warning-surface: #fff3d6;
   }
 }
 
@@ -642,6 +649,90 @@ button {
 
 .mrp-appearance-dialog__hint {
   font-size: 12px;
+}
+
+.mrp-color-mode {
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.mrp-color-mode legend {
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.mrp-color-mode__choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--mrp-border);
+  border-radius: var(--mrp-radius);
+  background: var(--mrp-surface-subtle);
+}
+
+.mrp-color-mode label {
+  position: relative;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.mrp-color-mode input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.mrp-color-mode label span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 10px 2px;
+  color: var(--mrp-muted);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.mrp-color-mode input:checked + span {
+  color: var(--mrp-text);
+  border-color: var(--mrp-border);
+  background: var(--mrp-surface);
+  font-weight: 600;
+}
+
+.mrp-color-mode input:focus-visible + span {
+  outline: 2px solid var(--mrp-text);
+  outline-offset: -2px;
+}
+
+.mrp-color-mode svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mrp-color-mode[aria-busy="true"],
+.mrp-appearance-dialog button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+@media (max-width: 420px) {
+  .mrp-color-mode__choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .mrp-appearance-dialog__error {

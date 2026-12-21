@@ -6,6 +6,7 @@ import {
   IPC_LIVE_STATE_UPDATE,
   IPC_REMOVE_SCENE_FRAGMENT,
   IPC_RESET_APPEARANCE_ICONS,
+  IPC_SET_APPEARANCE_COLOR_SCHEME,
 } from "../shared/channels.js";
 import { ELECTRON_CAPABILITIES } from "../shared/capabilities.js";
 import type {
@@ -43,6 +44,9 @@ const api: MrpPreloadApi = {
   },
   async getAppearanceSettings() {
     return ipcRenderer.invoke(IPC_GET_APPEARANCE_SETTINGS);
+  },
+  async setAppearanceColorScheme(colorScheme) {
+    return ipcRenderer.invoke(IPC_SET_APPEARANCE_COLOR_SCHEME, colorScheme);
   },
   async chooseAppearanceIcon(kind: MrpConsumerIconKind) {
     return ipcRenderer.invoke(IPC_CHOOSE_APPEARANCE_ICON, kind);

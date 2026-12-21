@@ -31,6 +31,13 @@ template rendering, while user-selected images retain their original colors and 
 These settings are consumer-local and never enter an MRP scene, relay, producer prompt, or
 protocol message.
 
+The same dialog offers Light, Dark, System, and High contrast as a persisted, app-local
+color mode above the icon controls. It overrides each scene's color mode only after a
+successful local save; without a saved choice, scene behavior is unchanged. System follows
+the OS, and restoring icon defaults preserves color mode. The independent profile theme ID
+still applies. See [Consumer-Local Color Mode](../../components/electron-sdk/2026-12-21-local-color-mode.md)
+for the SDK-owned implementation and failure behavior.
+
 MRP Desktop also enables the SDK's consumer-local overview grid. Each producer fragment is one
 movable and resizable card on the aggregate overview. The reusable SDK owns the responsive
 12/6/1-column behavior, collision handling, reset, and local preference persistence. Detail

@@ -22,6 +22,7 @@ import {
   IPC_LIVE_STATE_UPDATE,
   IPC_REMOVE_SCENE_FRAGMENT,
   IPC_RESET_APPEARANCE_ICONS,
+  IPC_SET_APPEARANCE_COLOR_SCHEME,
 } from "../shared/channels.js";
 import { ELECTRON_CAPABILITIES } from "../shared/capabilities.js";
 import type { AppearancePreferences } from "../types/appearance-settings-types.js";
@@ -34,7 +35,11 @@ import type {
   RemoveSceneFragmentRequest,
 } from "../types/mrp-consumer-types.js";
 import { createApplicationMenuTemplate } from "./application-menu-utils.js";
-import { readAppearancePreferences, writeAppearancePreferences } from "./appearance-settings-utils.js";
+import {
+  isAppearanceColorScheme,
+  readAppearancePreferences,
+  writeAppearancePreferences,
+} from "./appearance-settings-utils.js";
 import { resolveExternalHttpUrl } from "./external-link-utils.js";
 import { NodeWebSocketAdapter } from "./node-websocket-adapter.js";
 import { applyThemeOverride } from "./style-overrides-utils.js";
@@ -54,6 +59,7 @@ export class ElectronMrpConsumerApplication {
   private readonly disableAutoHide: boolean;
   private readonly appearanceCustomizationEnabled: boolean;
   private appearancePreferences: AppearancePreferences = {};
+  private appearanceLoadError: string | undefined;
   private appearanceSettingsPath: string | null = null;
   private managedAppearanceDirectory: string | null = null;
   private dockIconPath: string | undefined;
@@ -80,6 +86,9 @@ export class ElectronMrpConsumerApplication {
       this.removeSceneFragment(request),
     );
     ipcMain.handle(IPC_GET_APPEARANCE_SETTINGS, () => this.getAppearanceSettings());
+    ipcMain.handle(IPC_SET_APPEARANCE_COLOR_SCHEME, (_event, colorScheme: unknown) =>
+      this.setAppearanceColorScheme(colorScheme),
+    );
     ipcMain.handle(IPC_CHOOSE_APPEARANCE_ICON, (_event, kind: unknown) => this.chooseAppearanceIcon(kind));
     ipcMain.handle(IPC_RESET_APPEARANCE_ICONS, () => this.resetAppearanceIcons());
     this.installApplicationMenu();
@@ -105,6 +114,7 @@ export class ElectronMrpConsumerApplication {
     ipcMain.removeHandler(IPC_GET_LIVE_STATE);
     ipcMain.removeHandler(IPC_REMOVE_SCENE_FRAGMENT);
     ipcMain.removeHandler(IPC_GET_APPEARANCE_SETTINGS);
+    ipcMain.removeHandler(IPC_SET_APPEARANCE_COLOR_SCHEME);
     ipcMain.removeHandler(IPC_CHOOSE_APPEARANCE_ICON);
     ipcMain.removeHandler(IPC_RESET_APPEARANCE_ICONS);
     this.relayClient?.disconnect(1000, "consumer shutdown");
@@ -148,7 +158,11 @@ export class ElectronMrpConsumerApplication {
       this.options.appearance?.settingsFilePath ?? path.join(app.getPath("userData"), "appearance.json");
     this.managedAppearanceDirectory =
       this.options.appearance?.managedAssetsDirectory ?? path.join(app.getPath("userData"), "appearance");
-    this.appearancePreferences = readAppearancePreferences(this.appearanceSettingsPath);
+    this.appearancePreferences = readAppearancePreferences(this.appearanceSettingsPath, (message) => {
+      console.warn(message);
+      this.appearanceLoadError =
+        "Saved appearance settings could not be fully loaded. Choose a color mode or icon to save valid preferences.";
+    });
     this.dockIconPath = this.resolveStoredIcon(
       this.appearancePreferences.dockIconPath,
       this.options.icons?.dockIconPath,
@@ -197,6 +211,8 @@ export class ElectronMrpConsumerApplication {
   private getAppearanceSettings(): MrpConsumerAppearanceSettings {
     return {
       enabled: this.appearanceCustomizationEnabled,
+      ...(this.appearancePreferences.colorScheme ? { colorScheme: this.appearancePreferences.colorScheme } : {}),
+      ...(this.appearanceLoadError ? { loadError: this.appearanceLoadError } : {}),
       dockIconSource:
         this.appearancePreferences.dockIconPath && this.dockIconPath === this.appearancePreferences.dockIconPath
           ? "custom"
@@ -206,6 +222,37 @@ export class ElectronMrpConsumerApplication {
           ? "custom"
           : "default",
     };
+  }
+
+  private setAppearanceColorScheme(colorScheme: unknown): MrpConsumerAppearanceUpdateResult {
+    if (!this.appearanceCustomizationEnabled || !this.appearanceSettingsPath) {
+      return {
+        status: "rejected",
+        settings: this.getAppearanceSettings(),
+        detail: "Appearance customization is not enabled for this application.",
+      };
+    }
+    if (!isAppearanceColorScheme(colorScheme)) {
+      return {
+        status: "rejected",
+        settings: this.getAppearanceSettings(),
+        detail: "The requested color mode is invalid.",
+      };
+    }
+    try {
+      const nextPreferences = { ...this.appearancePreferences, colorScheme };
+      writeAppearancePreferences(this.appearanceSettingsPath, nextPreferences);
+      this.appearancePreferences = nextPreferences;
+      this.appearanceLoadError = undefined;
+      return { status: "accepted", settings: this.getAppearanceSettings() };
+    } catch (error) {
+      console.error("Failed to save the color mode.", error);
+      return {
+        status: "rejected",
+        settings: this.getAppearanceSettings(),
+        detail: "The color mode could not be saved. Your previous appearance is unchanged.",
+      };
+    }
   }
 
   private async chooseAppearanceIcon(kind: unknown): Promise<MrpConsumerAppearanceUpdateResult> {
@@ -256,6 +303,7 @@ export class ElectronMrpConsumerApplication {
       };
       writeAppearancePreferences(this.appearanceSettingsPath, nextPreferences);
       this.appearancePreferences = nextPreferences;
+      this.appearanceLoadError = undefined;
       this.applyAppearancePreferences();
       return { status: "accepted", settings: this.getAppearanceSettings() };
     } catch (error) {
@@ -277,8 +325,12 @@ export class ElectronMrpConsumerApplication {
       };
     }
     try {
-      writeAppearancePreferences(this.appearanceSettingsPath, {});
-      this.appearancePreferences = {};
+      const nextPreferences = { ...this.appearancePreferences };
+      delete nextPreferences.dockIconPath;
+      delete nextPreferences.trayIconPath;
+      writeAppearancePreferences(this.appearanceSettingsPath, nextPreferences);
+      this.appearancePreferences = nextPreferences;
+      this.appearanceLoadError = undefined;
       this.applyAppearancePreferences();
       if (this.managedAppearanceDirectory) {
         rmSync(path.join(this.managedAppearanceDirectory, "dock.png"), {
