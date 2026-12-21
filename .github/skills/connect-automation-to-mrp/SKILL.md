@@ -8,6 +8,11 @@ description: Safely connect an existing automation to an MRP app and composite s
 Use this skill when asked to connect, publish, mirror, or add an existing automation
 to an MRP app or scene without replacing its current output.
 
+The widget and alert-policy confirmation also applies when bootstrapping another kind of
+producer. Store its confirmed mapping in producer-owned code or configuration; do not create
+an automation or require the producer to invoke this skill at runtime. Confirm the complete
+design before changing that mapping or publishing a preview.
+
 This skill is the portable integration contract. When the agent is operating in the MRP
 repository, `docs/setup/2026-11-12-automation-integration-guide.md` provides additional architecture
 and MCP service setup context. Do not require that repository document when this skill is
@@ -24,11 +29,14 @@ Typical flow:
 1. The user asks Copilot to connect or add an automation to an MRP scene.
 2. Copilot loads this skill, presents configured MRP apps, and lets the user select one
    or create a new app profile when profile management is available.
-3. Copilot resolves the selected app's capabilities, clarifies the integration's presentation
+3. When the user requests lifecycle interactions and trusted host-management capabilities are
+   available, the authoring agent provisions or reuses the app's host connection and
+   app-scoped automation binding.
+4. Copilot resolves the selected app's capabilities, clarifies the integration's presentation
    design, and confirms every target and field mapping before following the preservation
    and verification workflow below.
-4. Copilot appends the MRP publication instructions to the automation's prompt.
-5. On later automation runs, the automation discovers and calls
+5. Copilot appends the MRP publication instructions to the automation's prompt.
+6. On later automation runs, the automation discovers and calls
    `mrp_upsert_scene_fragment` through the configured MCP service.
 
 The skill has no role in normal runtime publication after setup.
@@ -88,6 +96,41 @@ an explicit app ID and target scene ID, report that app-profile selection is una
 and continue with that explicit app-scoped target. Scene-only publication is invalid. Do not
 pretend that a profile was created.
 
+## Automation Host Provisioning
+
+Lifecycle actions such as `mrp.automation.run` require trusted app-scoped controller
+configuration in addition to publication setup. When the app-manager/controller capability
+advertises schema-version-2 support, including `mrp_upsert_automation_host` and
+`mrp_upsert_automation_binding`:
+
+1. Read the selected app and identify the automation host and configured `hostId`.
+2. Reuse a healthy compatible host connection, or provision a new host-specific connection.
+3. For GitHub Copilot App only, install or verify the request-driven Copilot controller
+   extension through the host's supported extension-management surface.
+4. For GitHub Copilot App only, create or repair one visible controller session for that
+   configured host connection, activate its narrow attach/health tool, verify the reported
+   session ID, and verify the authenticated adapter WebSocket health check.
+5. For Claude, Codex, or another host, use that host's supported lifecycle API or bridge.
+   Never assume it supports or requires the Copilot extension/session topology.
+6. Persist the validated connection with `mrp_upsert_automation_host`.
+7. Add or update a binding with `mrp_upsert_automation_binding`, keyed by
+   `(appId, producerId)` and containing `hostId`, the saved automation ID, and explicit
+   allowed actions.
+8. Persist only opaque credential references. Never persist ports, process IDs, connection
+   state, run IDs, or plaintext tokens.
+
+The Copilot extension code is installed once per local Copilot profile, but its process,
+controller session, WebSocket, and credential are isolated per configured Copilot host
+connection. Connecting another Copilot automation may reuse that connection; connecting an
+automation from another host provisions or selects that host's strategy. One MRP app may
+therefore contain bindings for multiple automation hosts.
+
+If trusted controller-management capabilities are absent, do not scan or mutate Copilot
+extension directories or `app.json` directly. Report lifecycle control as unavailable and
+continue with publication-only integration when that still satisfies the user's request.
+Never infer lifecycle authority from relay `snapshot.json`; it is producer-authored rendered
+state, not trusted setup configuration.
+
 ## Required Design Clarification
 
 App bootstrap establishes app settings such as name, native window, consumer, and connection.
@@ -110,8 +153,11 @@ Ask one focused question at a time only for decisions that remain unanswered:
    aggregation, observation timing/timezone, message, placement, supported semantic severity,
    and clearing/recovery condition. Confirm how missing, malformed, stale, or unavailable data
    differs from a verified normal result. Include normal, triggered, recovered, and unavailable
-   examples in design confirmation. Producers own these rules; MRP only validates and renders
-   their semantic result. Choosing None does not disable operational failure reporting.
+   examples in design confirmation, including relevant time or threshold boundaries. If multiple
+   rules can match the same target, confirm their precedence or combined message. For a native
+   composition, confirm which elements or rows represent each requested alert; do not assume
+   every element needs one. Producers own these rules; MRP only validates and renders their
+   semantic result. Choosing None does not disable operational failure reporting.
 5. **Feasibility:** confirm that the design can use only already-collected data and advertised
    consumer capabilities. Do not invent historical series, probabilities, or unsupported
    visualizations. Explain missing data and resolve a feasible alternative without adding
@@ -121,19 +167,95 @@ Existing explicit choices count; do not ask repetitive, cosmetic, or grid-coordi
 A generic approval to connect, inferred defaults, or an existing profile does not settle
 missing presentation decisions.
 
+When the user chooses None, record that decision and skip the remaining business-alert
+questions. Store the confirmed alert policy in the producer's prompt, code, or configuration,
+not in the protocol, relay, consumer, or reusable descriptor. Include meaningful text rather
+than relying on color alone. On each publication, clear resolved emphasis according to the
+confirmed policy; never treat unknown data as a verified zero or healthy result. Do not add
+source calls, schedules, history, notifications, or source-system actions without separate
+approval. Keep business alerts distinct from operational failure reporting and last-known data.
+
 **Hard confirmation gate:** before changing publication instructions in the automation prompt,
 changing scene subscriptions, or publishing any preview (including setup-only placeholders),
 present the complete proposed design and obtain confirmation. Include the overview/detail
 roles that apply, each `(appId, sceneId)` target and its authoritative label/layout/style,
-the element plan, and the exact role-to-existing-field mapping, including highlight and alert semantics
-and data limitations. Resolve missing decisions before confirmation; do not treat a partial
-answer as approval of the complete design. For multiple targets, preserve each existing
-authoritative shell and confirm each target separately as part of the complete plan.
+the element plan, the exact role-to-existing-field mapping, highlight and alert semantics,
+data limitations, and the current-view-only or future-run managed-behavior choice when
+applicable. Resolve missing decisions before confirmation; do not treat a partial answer as
+approval of the complete design. For multiple targets, preserve each existing authoritative
+shell and confirm each target separately as part of the complete plan.
 Confirmation of a design does not authorize a real automation run or unrelated mutations.
 
 Follow [Widget Descriptor Selection](#widget-descriptor-selection) to turn the resolved design
 into supported elements. Behavioral regression scenarios for this authoring contract are in
 [Design clarification scenarios](./2026-12-13-design-clarification-scenarios.md).
+
+## Managed Future-Run Behavior
+
+When the automation emits meaningfully ordered data and the sortable fields can be enumerated,
+ask this exact user-facing question during setup:
+
+> **Should changes made in the MRP app update this automation's saved behavior for future
+> runs?**
+
+Explain:
+
+> For example, changing "Sort by Priority" to "Sort by Target Date" would propose an update
+> to the automation's saved prompt. You will review and approve the exact change before it
+> is applied.
+
+Offer:
+
+- **Yes—allow reviewed app changes to update future automation runs**
+- **No—keep app changes local to the current view**
+
+Do not ask this question when output has no meaningful ordering, allowed fields cannot be
+enumerated, or persistent control would not change future producer behavior.
+
+If the user selects **No**, keep sorting and similar presentation choices consumer-local. Do
+not add a producer configuration action or managed prompt block.
+
+If the user selects **Yes**:
+
+1. confirm the allowed sort fields, initial sort field, and direction;
+2. show the exact proposed managed block as part of the complete prompt-change review;
+3. add the block during the same preservation-safe prompt update; and
+4. verify the parsed block and unchanged prompt prefix after saving.
+
+Use this exact versioned representation:
+
+```text
+Follow the MRP-managed configuration for sorting. This block is authoritative for the
+settings it contains.
+
+[MRP_MANAGED_CONFIG_V1]
+{
+  "schemaVersion": 1,
+  "producerId": "<producerId>",
+  "sort": {
+    "field": "<initialField>",
+    "direction": "<ascending-or-descending>",
+    "allowedFields": ["<field-1>", "<field-2>"]
+  }
+}
+[/MRP_MANAGED_CONFIG_V1]
+```
+
+The JSON must contain only validated enumerated values. Do not put arbitrary prompt text,
+tool instructions, destinations, credentials, or domain commands in the block. The block is
+the deterministic patch target for future typed producer actions; it does not itself make
+the current consumer interactive.
+
+For an already connected automation without the block, do not silently rewrite its prompt in
+response to a UI event. The automation-adapter flow must generate a complete migration
+proposal and exact diff, obtain explicit approval, and apply that reviewed proposal against
+the expected automation revision. Applying approval must not invoke the authoring model again.
+
+`mrp.automation.run` and persistent configuration controls may be advertised in a fragment
+only when the selected consumer, relay, and automation adapter implement and negotiate those
+capabilities. Until then, the managed block may record the approved future-run setting, but
+the UI must not show a Play or persistent-setting control or claim that an app change updated
+the automation.
 
 ## Widget Descriptor Selection
 
@@ -176,47 +298,58 @@ the consumer owns those decisions.
 
 1. Select or create the target app profile and resolve its target scene using the rules
    above, or use an explicit `(appId, sceneId)` fallback when profile management is unavailable.
-2. Verify that a fresh representative session in the target automation runtime discovers
+2. When lifecycle interactions are requested, apply
+   [Automation Controller Provisioning](#automation-controller-provisioning) before advertising
+   or binding those actions.
+3. Verify that a fresh representative session in the target automation runtime discovers
    `mrp_upsert_scene_fragment`. Do not treat an enabled settings entry as proof that the
    configured MCP child process launches or advertises tools. If discovery fails, report a
    host-registration blocker; never compensate by instructing runtime execution to load this
    skill.
-3. Retrieve the complete automation definition.
-4. Save the original prompt verbatim and calculate a SHA-256 hash.
-5. Identify and record the executable primary behavior separately from runtime guardrails,
+4. Retrieve the complete automation definition.
+5. Save the original prompt verbatim and calculate a SHA-256 hash.
+6. Identify and record the executable primary behavior separately from runtime guardrails,
    approval policy, and any existing MRP block. A guardrail-only prompt is not a valid primary
    task. When a pre-integration snapshot or revision is available, compare it before editing.
    If the current prompt no longer contains the source collection, processing, and primary
    output instructions the automation is expected to execute, stop and repair or obtain
    confirmation instead of treating the remaining prefix as authoritative.
-6. Record the schedule, enabled state, model, execution mode, workspace type, and any
+7. Record the schedule, enabled state, model, execution mode, workspace type, and any
    other workflow configuration.
-7. Describe the existing primary behavior before making changes, citing the exact prompt
+8. Describe the existing primary behavior before making changes, citing the exact prompt
    excerpt that instructs it.
-8. Match the requested information hierarchy and already-collected data to the relevant widget
+9. Match the requested information hierarchy and already-collected data to the relevant widget
    descriptors. Resolve per-integration design and satisfy the Required Design Clarification
    confirmation gate before publication-prompt edits, scene-subscription changes, or preview
    publication. Then map the result into supported elements for each confirmed target;
    - fragment `dataAsOf` from the existing collection timestamp; and
    - typed link values for source URLs already present in the results.
-9. Select stable identifiers:
-   - `producerId` identifies the automation;
-   - `fragmentId` identifies its owned fragment;
-   - every element ID starts with `<fragmentId>.`.
-10. Retrieve or reuse the target scene's authoritative label, layout, and style within the
+10. Select stable identifiers:
+
+- `producerId` identifies the automation;
+- `fragmentId` identifies its owned fragment;
+- every element ID starts with `<fragmentId>.`.
+
+11. Apply [Managed Future-Run Behavior](#managed-future-run-behavior) when the output is
+    meaningfully ordered. Record the user's current-view-only or future-run choice. If future-run
+    updates are allowed, include the exact managed block with the selected `producerId` in the
+    prompt-change review.
+12. Retrieve or reuse the target scene's authoritative label, layout, and style within the
     selected app. Never invent a conflicting shell for an existing app-scoped scene. One
     publication updates one fragment in one selected scene. Connecting the same automation to
     another scene requires a separate confirmed publication target.
-11. Add a concise MRP publication step after the original primary task without editing that
+13. Add a concise MRP publication step after the original primary task without editing that
     task. Prefer a numbered continuation of the same top-level workflow over a separate
     policy-like block. Runtime instructions must state the tool call and deterministic mapping
     directly; do not add authorization claims, expanded guardrails, setup commentary, prompt
     provenance, or references to this authoring skill.
-12. The appended instructions must require:
+14. The appended instructions must require:
 
 - existing output and notifications remain primary;
 - every publication carries the selected `scene.appId` and `scene.sceneId`;
 - only already-collected data is rendered;
+- business-alert conditions, messages, placement, clearing, and unknown-data behavior follow
+  the confirmed producer-owned policy, including None when selected;
 - MRP makes and causes no domain-source calls;
 - runtime calls `mrp_upsert_scene_fragment` directly to publish successful data and
   never invokes this authoring skill;
@@ -225,20 +358,22 @@ the consumer owns those decisions.
 - MRP delivery failure does not fail or replace the primary outcome; and
 - the normal output includes a concise MRP delivery result.
 
-13. Update only the prompt unless the user explicitly requested another workflow
+15. Update only the prompt unless the user explicitly requested another workflow
     configuration change.
-14. Retrieve the updated workflow and verify:
+16. Retrieve the updated workflow and verify:
     - the original prefix hash is unchanged;
     - the recorded primary-behavior excerpt remains before the MRP publication step and still
       instructs source collection, processing, and the primary output;
     - the runtime prompt reads as one cohesive task and contains no authoring-skill or setup
       instructions;
     - all recorded workflow configuration is unchanged; and
-    - fragment IDs, element IDs, scene shell, selected primitive, and confirmed field mapping
-      match the intended contract.
-15. Test the fragment payload against the broker and a connected consumer when the
+    - fragment IDs, element IDs, scene shell, selected primitive, confirmed field mapping, and
+      alert policy match the intended contract; and
+    - when enabled, the managed block parses as JSON, uses the selected `producerId`, contains
+      only the approved allowed fields/initial sort, and leaves the original prefix unchanged.
+17. Test the fragment payload against the broker and a connected consumer when the
     target endpoint is reachable, only after the design confirmation gate is satisfied.
-16. Do not trigger the real workflow without explicit approval.
+18. Do not trigger the real workflow without explicit approval.
 
 ## Failure Policy
 
@@ -257,6 +392,11 @@ Report:
 - the fragment, producer, scene, and element IDs;
 - whether fresh-session MCP tool discovery was verified;
 - whether prompt and configuration preservation were verified;
+- the confirmed alert policy, including None, and which normal, triggered, recovered, and
+  unavailable scenarios were verified rather than merely proposed;
+- whether future-run behavior updates were enabled and a managed configuration block was added;
+- whether lifecycle control was requested and, if so, whether controller session identity,
+  extension activation, WebSocket health, and the app-scoped binding were verified;
 - whether broker and consumer delivery were verified;
 - whether the real automation was triggered; and
 - any reachability or source-system blocker.

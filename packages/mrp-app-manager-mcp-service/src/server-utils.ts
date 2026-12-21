@@ -4,8 +4,12 @@ import {
   AppManagerError,
   AppProfileManager,
   CreateAppProfileInputSchema,
+  UpsertAutomationBindingInputSchema,
+  UpsertAutomationHostInputSchema,
   UpdateAppProfileInputSchema,
   type CreateAppProfileInput,
+  type UpsertAutomationBindingInput,
+  type UpsertAutomationHostInput,
   type UpdateAppProfileInput,
 } from "@mrp/app-manager";
 
@@ -75,6 +79,43 @@ export function registerAppManagerTools(server: McpServer, appManager: AppProfil
     async (input) => {
       try {
         const app = await appManager.updateAppProfile(input as UpdateAppProfileInput);
+        return appToolSuccess({ app });
+      } catch (error) {
+        return appToolFailure(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "mrp_upsert_automation_host",
+    {
+      description:
+        "Create or replace one trusted automation-host connection in a local MRP app profile. " +
+        "Use only host-specific validated configuration and opaque credential references; " +
+        "this tool does not launch, connect, or repair the host.",
+      inputSchema: UpsertAutomationHostInputSchema.shape,
+    },
+    async (input) => {
+      try {
+        const app = await appManager.upsertAutomationHost(input as UpsertAutomationHostInput);
+        return appToolSuccess({ app });
+      } catch (error) {
+        return appToolFailure(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "mrp_upsert_automation_binding",
+    {
+      description:
+        "Create or replace one producer-to-automation binding in a local MRP app profile. " +
+        "The referenced hostId must already be configured and allowedActions are an explicit allow-list.",
+      inputSchema: UpsertAutomationBindingInputSchema.shape,
+    },
+    async (input) => {
+      try {
+        const app = await appManager.upsertAutomationBinding(input as UpsertAutomationBindingInput);
         return appToolSuccess({ app });
       } catch (error) {
         return appToolFailure(error);

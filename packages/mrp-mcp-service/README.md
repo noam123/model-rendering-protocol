@@ -100,7 +100,7 @@ npm run typecheck --workspace @mrp/mcp-service
 
 Run from the root after building core and the producer SDK. Tests cover native tool
 discovery/publication, concurrent stateless HTTP clients, and refusal of unsecured
-non-loopback binding ([src/server.test.ts:32](./src/server.test.ts#L32)).
+non-loopback binding ([tests/server.test.ts:32](./tests/server.test.ts#L32)).
 
 This package does not retain scenes, expose local app tools, or implement task artifact
 storage. Register the separate [app-manager MCP service](../mrp-app-manager-mcp-service/README.md)

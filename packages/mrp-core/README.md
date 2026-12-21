@@ -74,7 +74,7 @@ npm run typecheck --workspace @mrp/core
 
 Scripts are defined in [package.json:18](./package.json#L18). Existing tests cover scene
 state, schema validation, and WebSocket gap/reconnect behavior, including
-[src/transport/ws-client.test.ts:60](./src/transport/ws-client.test.ts#L60).
+[tests/transport/ws-client.test.ts:60](./tests/transport/ws-client.test.ts#L60).
 
 ## Related Documentation
 

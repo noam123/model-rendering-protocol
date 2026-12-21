@@ -103,6 +103,7 @@ export function createRelayToolHandlers(runtime: ToolRuntime) {
           fragmentId: input.fragment.fragmentId,
           producerId: input.fragment.producerId,
           label: input.fragment.label,
+          ...(input.fragment.interactions ? { interactions: input.fragment.interactions } : {}),
           ...(input.fragment.dataAsOf ? { dataAsOf: input.fragment.dataAsOf } : {}),
           ...(input.fragment.elements ? { elements: input.fragment.elements } : {}),
           ...(input.fragment.status ? { status: input.fragment.status as OperationalStatus } : {}),

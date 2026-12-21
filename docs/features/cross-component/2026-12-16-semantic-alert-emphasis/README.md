@@ -25,7 +25,10 @@ preserve the existing layout. Error emphasis is not operational `status`.
 The authoring skill confirms whether alerts are wanted, trigger boundaries and source fields,
 timing, supported severity and placement, recovery, and unavailable-data behavior. Normal,
 triggered, recovered, and unavailable examples belong to design confirmation, not runtime
-renderer configuration. Choosing no business alerts does not suppress delivery failures.
+renderer configuration. It also confirms precedence or a combined message for overlapping
+rules and the affected elements in compositions. Choosing no business alerts does not suppress
+delivery failures. The same confirmation applies to non-automation producers, with the
+confirmed mapping stored in producer-owned code or configuration.
 
 ## Implemented Scope and Safety
 
@@ -53,7 +56,10 @@ snapshots are not edited or fabricated to make a condition appear.
 Core tests cover preservation, slot cardinality and type checks, and invalid row style
 rejection. Electron tests cover optional alerts, semantic-only coloring, unmarked text/rows,
 and styled supporting text. Browser checks cover actual theme colors, linked error rows,
-sorting without losing emphasis, and normal-state recovery.
+sorting without losing emphasis, and normal-state recovery. The authoring skill's
+[design clarification scenarios](../../../../.github/skills/connect-automation-to-mrp/2026-12-13-design-clarification-scenarios.md)
+define stub-tool acceptance cases for None, overlapping rules, and non-automation producers;
+they are not evidence of automated agent execution.
 
 Deferred work includes other renderer implementations and any future separately justified
 semantic row severity. Related contracts:

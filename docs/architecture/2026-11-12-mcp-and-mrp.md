@@ -35,8 +35,8 @@ an ordinary MCP server. MRP is differentiated by what happens beyond that call:
 - independently owned fragments are composed transactionally;
 - consumers advertise capabilities and render supported generic primitives natively;
 - keyframes, deltas, sequence recovery, and reconnect replay form a rendering stream;
-- the interaction design calls for routing intent to the owning producer and a newly
-  published authoritative frame after acceptance (this roundtrip is not implemented yet).
+- implemented Play interactions route intent through the owning automation adapter and wait
+  for a newly published authoritative frame after launch acceptance.
 
 Current relay retention persists latest canonical app snapshots across restarts. Consumers
 advertise capabilities, but relay-side capability negotiation and per-consumer adaptation are
@@ -65,6 +65,9 @@ flowchart LR
   end
 
   relay["MRP relay"]
+  adapter["Automation adapter"]
+  controllerExtension["GitHub Copilot agent controller extension - planned"]
+  controllerSession["App-scoped Copilot agent controller session"]
   electron["Electron consumer SDK"]
   web["Web consumer SDK - planned"]
 
@@ -72,6 +75,9 @@ flowchart LR
   mcp --> sdk
   app --> sdk
   sdk -->|"authenticated MRP publication"| relay
+  relay -->|"validated interaction"| adapter
+  adapter <-->|"authenticated loopback WebSocket"| controllerExtension
+  controllerExtension <-->|"SDK JSON-RPC over stdio"| controllerSession
   relay -->|"MRP scene stream"| electron
   relay -.->|"Planned MRP scene stream"| web
   electron -.->|"Planned producer interaction intent"| relay
@@ -105,6 +111,37 @@ boundary that MRP makes no domain-source or domain-side-effect calls.
 See [Producer-Authoritative Interactions](../features/cross-component/2026-11-12-producer-authoritative-interactions/)
 for the accepted design and current implementation gaps.
 
+Automation lifecycle and managed-configuration actions use a separate automation-adapter
+boundary. The publication MCP service remains publication-only and does not become an inbound
+automation controller. For local deployment, the relay process composes the adapter runtime
+in-process so users start no additional adapter service.
+
+GitHub Copilot App control uses a request-driven agent controller extension. One visible
+agent controller session belongs to each configured Copilot host connection in an MRP app. The
+extension attaches to that session through SDK JSON-RPC over stdio and opens an authenticated
+loopback WebSocket to the embedded adapter. A typed adapter command causes a restricted
+agent controller turn to invoke the native saved-workflow lifecycle tool; command dispatch is
+the next implementation slice, and the adapter never reconstructs the automation prompt.
+
+Local pairing uses an app/host-bound `os-credential://` reference backed by macOS Keychain,
+Windows Credential Manager, or Linux Secret Service. A cloud relay does not receive that
+secret: the local adapter keeps the agent-controller connection on loopback and establishes a
+separate outbound authenticated connection. Fully cloud-hosted strategies should prefer
+workload identity or mTLS.
+
+That extension is one host-specific `AutomationHostStrategy`, not a universal automation-host
+transport. Claude, Codex, and other hosts require separate strategies using their supported
+lifecycle APIs or bridges. They do not inherit the Copilot extension/session topology unless
+their own host model requires it.
+
+One adapter runtime serves multiple apps and producers through trusted bindings keyed by
+`(appId, producerId)`. App-profile version 2 stores app-scoped host connections, host-specific
+configuration and opaque credential references, workflow identifiers, and action allow-lists.
+Each binding references a configured `hostId`, allowing one app to combine multiple host
+types or host instances. Relay snapshots remain producer-authored rendering state and do not
+grant lifecycle authority. See
+[Automation Adapter and Managed Configuration](./2026-12-16-automation-adapter-and-managed-configuration.md).
+
 In the historical overlay-only baseline, client-local task ordering is distinct from a domain mutation: the task
 orchestrator publishes suggestions, while the app owns a separate final-order overlay and
 local ideas. Local ordering neither wakes the producer nor writes ADO priority.
@@ -127,26 +164,33 @@ reports/fragments. No model, source collector, or task database is added to gene
 The package structure is implemented except where marked planned. All current packages
 are workspaces of `noam123/model-rendering-protocol`, not independent repositories:
 
-| Package                        | Responsibility                                                                                        |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `@mrp/core`                    | Protocol types and validation contracts, state transitions, and transport primitives                  |
-| `@mrp/app-manager`             | Versioned local consumer profile validation and atomic persistence under `~/.mrp/apps`                |
-| `@mrp/app-manager-mcp-service` | Local stdio MCP facade for consumer profile list, inspect, create, and update operations              |
-| `@mrp/producer-sdk`            | Typed relay publication, auth, retries, and receipts                                                  |
-| `@mrp/mcp-service`             | Producer publication over stdio or Streamable HTTP                                                    |
-| `@mrp/relay`                   | Scene composition, retained state, authorization, and consumer delivery                               |
-| `@mrp/electron-sdk`            | Electron-native rendering and interaction capture                                                     |
-| `@mrp/desktop-app`             | Generic first-party Electron container with neutral MRP identity and environment-driven configuration |
-| `@mrp/renderer-core` (planned) | Renderer-neutral semantic presentation, layout, themes, and local presentation rules                  |
-| `@mrp/react` (planned)         | React components and hooks over shared renderer models                                                |
-| `@mrp/angular` (planned)       | Angular components and services over shared renderer models                                           |
-| `@mrp/web-sdk` (planned)       | Browser transport, connection recovery, and interaction submission                                    |
-| `@mrp/mcp-app` (planned)       | MCP Apps host adapter for rendering canonical MRP scenes inside compliant hosts                       |
+| Package                                          | Responsibility                                                                                        |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `@mrp/core`                                      | Protocol types and validation contracts, state transitions, and transport primitives                  |
+| `@mrp/app-manager`                               | Versioned local consumer profile validation and atomic persistence under `~/.mrp/apps`                |
+| `@mrp/app-manager-mcp-service`                   | Local stdio MCP facade for consumer profile list, inspect, create, and update operations              |
+| `@mrp/producer-sdk`                              | Typed relay publication, auth, retries, and receipts                                                  |
+| `@mrp/mcp-service`                               | Producer publication over stdio or Streamable HTTP                                                    |
+| `@mrp/relay`                                     | Scene composition, retained state, authorization, and consumer delivery                               |
+| `@mrp/automation-adapter`                        | Implemented host-neutral producer bindings, lifecycle routing, typed validation, and deduplication    |
+| `@mrp/github-copilot-agent-controller` (planned) | Request-driven app controller bridge over WebSocket and SDK stdio                                     |
+| `@mrp/electron-sdk`                              | Electron-native rendering and interaction capture                                                     |
+| `@mrp/desktop-app`                               | Generic first-party Electron container with neutral MRP identity and environment-driven configuration |
+| `@mrp/renderer-core` (planned)                   | Renderer-neutral semantic presentation, layout, themes, and local presentation rules                  |
+| `@mrp/react` (planned)                           | React components and hooks over shared renderer models                                                |
+| `@mrp/angular` (planned)                         | Angular components and services over shared renderer models                                           |
+| `@mrp/web-sdk` (planned)                         | Browser transport, connection recovery, and interaction submission                                    |
+| `@mrp/mcp-app` (planned)                         | MCP Apps host adapter for rendering canonical MRP scenes inside compliant hosts                       |
 
 The publication MCP service, app-manager MCP service, and relay are physically separate
 processes and packages. Producer MCP transport behavior belongs in `@mrp/mcp-service`;
 profile MCP transport behavior belongs in `@mrp/app-manager-mcp-service`; retained scene
 state, composition, authorization, and consumer delivery belong only in `@mrp/relay`.
+The automation adapter is an implemented logical module rather than another mandatory local
+process. Local relay startup composes `@mrp/automation-adapter` in-process; remote topologies
+may deploy the same contract as a local agent, sidecar, or cloud service. The planned Copilot
+agent controller extension is a separate host-side process because only an extension launched by
+the owning session can use `joinSession()` to attach to that exact visible chat.
 
 Local app profiles use a dedicated MCP service with a strict transport boundary.
 `@mrp/app-manager-mcp-service` advertises `mrp_list_apps`, `mrp_get_app`,
@@ -205,6 +249,12 @@ MUST use the same app-and-scene boundary, including future interaction routing. 
 scene ID under another app does not join the scenes. The temporary
 `/tools/mrp_upsert_scene_fragment` compatibility endpoint accepts
 the same schema and therefore also requires `scene.appId`.
+
+The app-scoped consumer WebSocket is reused for consumer `interaction_event`, `event_result`,
+and later authoritative frames. It does not connect the MCP service to the relay. The
+publication path remains MCP transport to publication service, then producer SDK HTTP to the
+relay. The GitHub Copilot agent controller extension uses a distinct authenticated loopback WebSocket to
+the adapter; it never carries scene publication data.
 
 ## Fragment Lifecycle Management
 

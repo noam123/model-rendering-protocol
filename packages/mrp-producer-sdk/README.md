@@ -90,7 +90,7 @@ npm run typecheck --workspace @mrp/producer-sdk
 
 See [package.json:18](./package.json#L18). Existing tests verify authenticated publication,
 transient retry, and non-retried sanitized authentication failure
-([src/client.test.ts:28](./src/client.test.ts#L28)).
+([tests/client.test.ts:28](./tests/client.test.ts#L28)).
 Consumer transport, profile storage, durable relay persistence, and producer interaction
 routing are outside this client implementation.
 

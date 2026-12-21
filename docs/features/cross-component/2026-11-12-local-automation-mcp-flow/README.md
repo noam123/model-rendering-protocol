@@ -60,6 +60,10 @@ and fail-soft: it must not replace or fail the automation's primary outcome.
   scene-subscription changes, or previews. Explicit answers are reused; multi-target
   overview/detail is optional, and primary report formatting does not determine Cockpit
   hierarchy.
+- Producer-owned business alert confirmation covers None, overlapping-rule precedence,
+  placement, clearing, and unavailable data without changing operational failure reporting.
+  The widget and alert clarification also applies to non-automation producers without
+  creating an automation or requiring a runtime skill invocation.
 - Fail-closed reconciliation that records and verifies executable primary behavior separately
   from runtime guardrails and additive MRP instructions.
 - Cohesive runtime prompts that express MRP publication as a direct workflow step rather than

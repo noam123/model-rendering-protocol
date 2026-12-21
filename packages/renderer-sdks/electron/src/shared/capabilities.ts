@@ -7,6 +7,7 @@ export const ELECTRON_CAPABILITIES: CapabilitiesMessage = {
   consumerId: "mrp-electron",
   supportedPrimitives: ["metric", "metric-group", "kpi-summary", "text", "table"],
   supportedContentTypes: ["text/plain", "text/markdown"],
+  supportedInteractions: ["navigate", "invoke"],
   supportedLayouts: ["stack", "grid", "columns"],
   supportedStyle: {
     colorSchemes: ["system", "light", "dark", "high-contrast"],

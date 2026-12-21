@@ -12,5 +12,5 @@ select app profiles, compose scenes, or hide relay failures behind success-shape
 Retries are bounded to safe transport cases, and errors retain enough endpoint and response
 context for diagnosis without exposing secrets. Invalid-request relay details are bounded,
 control-character-normalized, and credential-redacted before they are surfaced.
-`src/client.test.ts` covers payload validation, authorization headers, retry behavior,
+`tests/client.test.ts` covers payload validation, authorization headers, retry behavior,
 sanitized rejection detail, and receipt handling.

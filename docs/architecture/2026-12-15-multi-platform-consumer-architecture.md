@@ -109,15 +109,29 @@ efforts:
 flowchart LR
   ui["Any renderer binding"] --> adapter["Host adapter"]
   adapter -->|"interaction_event"| relay["MRP relay"]
-  relay -->|"route by fragment ownership"| producer["Owning producer"]
+  relay -->|"route by fragment ownership"| automationAdapter["Automation adapter runtime"]
+  automationAdapter -->|"host strategy"| host["Automation host"]
+  host --> producer["Owning producer"]
   producer --> domain["Producer-owned domain state"]
-  producer -->|"event_result"| relay
+  automationAdapter -->|"event_result"| relay
   producer -->|"authoritative fragment"| relay
   relay --> adapter
+
+  style ui fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
+  style adapter fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
+  style relay fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
+  style automationAdapter fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
+  style host fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
+  style producer fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
+  style domain fill:#2d333b,stroke:#6d5dfc,color:#e6edf3
 ```
 
 MCP Apps may carry the first hop through an app-only `tools/call`; Electron may use its preload
 bridge; web clients may use WebSocket or HTTP. The relay and producer path stays identical.
+The first shared lifecycle action is `mrp.automation.run`. Persistent automation changes use
+typed producer-specific actions and a proposal/apply flow; no renderer sends arbitrary prompt
+text. See
+[Automation Adapter and Managed Configuration](./2026-12-16-automation-adapter-and-managed-configuration.md).
 
 ## Capability and Conformance Requirements
 
@@ -152,6 +166,7 @@ Framework-specific visual tests supplement these fixtures but do not replace the
 ## Related Records
 
 - [MCP and MRP boundary](./2026-11-12-mcp-and-mrp.md)
+- [Automation adapter and managed configuration](./2026-12-16-automation-adapter-and-managed-configuration.md)
 - [Component map and automation flow](./2026-11-12-component-map-and-automation-flow.md)
 - [Protocol specification v0.2](./2026-11-30-mrp-spec-v0.2.md)
 - [Producer-authoritative interactions](../features/cross-component/2026-11-12-producer-authoritative-interactions/)

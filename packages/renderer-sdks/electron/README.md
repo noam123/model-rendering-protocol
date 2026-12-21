@@ -61,9 +61,14 @@ Supported primitives are `metric`, `metric-group`, `kpi-summary`, `text`, and `t
 Text supports plain content and explicit Markdown; `TextWidget` uses GFM with raw HTML skipped
 ([src/shared/capabilities.ts:8](./src/shared/capabilities.ts#L8),
 [src/renderer/widgets/TextWidget.tsx:5](./src/renderer/widgets/TextWidget.tsx#L5)).
-The preload interaction method returns an explicit rejection because a real producer
-roundtrip is not implemented
-([src/preload/index.ts:35](./src/preload/index.ts#L35)).
+The preload bridge submits declared interaction events through the main-process relay
+connection. Fragment-level Play is rendered only when the fragment declares
+`mrp.automation.run`; the main process correlates `event_result`, a controller-aligned
+125-second timeout, send-failure, and disconnect outcomes. While pending, the renderer shows
+`Sending run request`; accepted launch briefly shows `Run accepted` and does not optimistically
+replace fragment state. The navigation displays sanitized relay/controller connectivity from
+the relay's app-scoped host-status endpoint while waiting for later producer-authoritative
+publication.
 
 ## Hosting and Local State
 
@@ -102,10 +107,11 @@ npm run typecheck --workspace @mrp/electron-sdk
 Build compiles TypeScript, bundles the React renderer and preload separately, and copies
 renderer HTML ([package.json:16](./package.json#L16)).
 Layout tests cover defaults, reconciliation, and responsive placement
-([src/renderer/fragment-grid-layout.test.ts:42](./src/renderer/fragment-grid-layout.test.ts#L42)).
+([tests/renderer/fragment-grid-layout.test.ts:42](./tests/renderer/fragment-grid-layout.test.ts#L42)).
 
 This is not a standalone launcher or a domain-aware task manager. The historical overlay-only
-personal task queue/files and full producer interactions remain unimplemented.
+personal task queue/files and general producer interactions remain unimplemented; only the
+constrained fragment Play lifecycle control is currently rendered.
 [Attention Scheduler](../../../docs/architecture/2026-11-23-attention-context-scheduler.md)
 instead owns task state and scheduling overrides in an optional first-party module with
 one deterministic presenter. The SDK renders authoritative state and captures intents,

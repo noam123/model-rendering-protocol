@@ -12,16 +12,25 @@ import {
   type OpenDialogOptions,
 } from "electron";
 import { copyFileSync, mkdirSync, rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MrpWebSocketClient, SceneState, type MrpMessage } from "@mrp/core";
+import {
+  ACTION_AUTOMATION_RUN,
+  MrpWebSocketClient,
+  SceneState,
+  type AutomationRunStatusMessage,
+  type MrpMessage,
+} from "@mrp/core";
 import {
   IPC_CHOOSE_APPEARANCE_ICON,
   IPC_GET_APPEARANCE_SETTINGS,
   IPC_GET_LIVE_STATE,
   IPC_LIVE_STATE_UPDATE,
   IPC_REMOVE_SCENE_FRAGMENT,
+  IPC_REFRESH_SCENE_FRAGMENT,
   IPC_RESET_APPEARANCE_ICONS,
+  IPC_SEND_INTERACTION_EVENT,
 } from "../shared/channels.js";
 import { ELECTRON_CAPABILITIES } from "../shared/capabilities.js";
 import type { AppearancePreferences } from "../types/appearance-settings-types.js";
@@ -29,13 +38,21 @@ import type { ElectronMrpConsumerApplicationOptions } from "../types/mrp-consume
 import type {
   MrpConsumerAppearanceSettings,
   MrpConsumerAppearanceUpdateResult,
+  MrpConsumerActionResult,
+  MrpAutomationHostStatus,
+  MrpConsumerAutomationRunStatus,
+  MrpRelayConnectionStatus,
   MrpConsumerState,
   MrpConsumerWindowBounds,
+  MrpInteractionEvent,
   RemoveSceneFragmentRequest,
+  RefreshSceneFragmentRequest,
 } from "../types/mrp-consumer-types.js";
 import { createApplicationMenuTemplate } from "./application-menu-utils.js";
 import { readAppearancePreferences, writeAppearancePreferences } from "./appearance-settings-utils.js";
 import { resolveExternalHttpUrl } from "./external-link-utils.js";
+import { requestFragmentRefresh } from "./fragment-refresh-utils.js";
+import { InteractionResultTracker } from "./interaction-result-tracker.js";
 import { NodeWebSocketAdapter } from "./node-websocket-adapter.js";
 import { applyThemeOverride } from "./style-overrides-utils.js";
 import { readWindowSize, resolveInitialWindowBounds, writeWindowSize } from "./window-state-utils.js";
@@ -47,6 +64,11 @@ export class ElectronMrpConsumerApplication {
   private liveState: MrpConsumerState | null = null;
   private relayClient: MrpWebSocketClient | null = null;
   private readonly sceneStates = new Map<string, SceneState>();
+  private readonly interactionResults = new InteractionResultTracker();
+  private relayConnectionStatus: MrpRelayConnectionStatus = "disconnected";
+  private automationHosts: MrpAutomationHostStatus[] = [];
+  private readonly automationRuns = new Map<string, MrpConsumerAutomationRunStatus>();
+  private automationHostStatusTimer: NodeJS.Timeout | null = null;
   private userResizedWindow = false;
   private windowSizePersistenceTimer: NodeJS.Timeout | null = null;
   private readonly applicationName: string;
@@ -76,8 +98,14 @@ export class ElectronMrpConsumerApplication {
     this.initializeAppearance();
     this.setDockIcon();
     ipcMain.handle(IPC_GET_LIVE_STATE, () => this.liveState);
+    ipcMain.handle(IPC_SEND_INTERACTION_EVENT, (_event, request: MrpInteractionEvent) =>
+      this.sendInteractionEvent(request),
+    );
     ipcMain.handle(IPC_REMOVE_SCENE_FRAGMENT, (_event, request: RemoveSceneFragmentRequest) =>
       this.removeSceneFragment(request),
+    );
+    ipcMain.handle(IPC_REFRESH_SCENE_FRAGMENT, (_event, request: RefreshSceneFragmentRequest) =>
+      requestFragmentRefresh(this.options.connection, request),
     );
     ipcMain.handle(IPC_GET_APPEARANCE_SETTINGS, () => this.getAppearanceSettings());
     ipcMain.handle(IPC_CHOOSE_APPEARANCE_ICON, (_event, kind: unknown) => this.chooseAppearanceIcon(kind));
@@ -103,12 +131,19 @@ export class ElectronMrpConsumerApplication {
   /** Stops relay connectivity and releases Electron resources. */
   public stop(): void {
     ipcMain.removeHandler(IPC_GET_LIVE_STATE);
+    ipcMain.removeHandler(IPC_SEND_INTERACTION_EVENT);
     ipcMain.removeHandler(IPC_REMOVE_SCENE_FRAGMENT);
+    ipcMain.removeHandler(IPC_REFRESH_SCENE_FRAGMENT);
     ipcMain.removeHandler(IPC_GET_APPEARANCE_SETTINGS);
     ipcMain.removeHandler(IPC_CHOOSE_APPEARANCE_ICON);
     ipcMain.removeHandler(IPC_RESET_APPEARANCE_ICONS);
     this.relayClient?.disconnect(1000, "consumer shutdown");
     this.relayClient = null;
+    if (this.automationHostStatusTimer) {
+      clearInterval(this.automationHostStatusTimer);
+      this.automationHostStatusTimer = null;
+    }
+    this.interactionResults.rejectAll("The relay connection closed before the producer responded.");
     this.persistWindowSize(this.consumerWindow);
     this.tray?.destroy();
     this.tray = null;
@@ -514,6 +549,9 @@ export class ElectronMrpConsumerApplication {
         sceneIds: [],
         scenes: [],
         layoutCustomizationEnabled: this.options.layoutCustomization?.enabled ?? false,
+        relayConnectionStatus: "disconnected",
+        automationHosts: [],
+        automationRuns: [],
       };
     }
     return {
@@ -536,7 +574,38 @@ export class ElectronMrpConsumerApplication {
         };
       }),
       layoutCustomizationEnabled: this.options.layoutCustomization?.enabled ?? false,
+      relayConnectionStatus: this.relayConnectionStatus,
+      automationHosts: [...this.automationHosts],
+      automationRuns: [...this.automationRuns.values()].sort((left, right) =>
+        left.observedAt.localeCompare(right.observedAt),
+      ),
     };
+  }
+
+  private publishLiveState(): void {
+    this.liveState = this.createMrpConsumerState();
+    this.consumerWindow?.webContents.send(IPC_LIVE_STATE_UPDATE, this.liveState);
+  }
+
+  private async refreshAutomationHostStatuses(): Promise<void> {
+    const connection = this.options.connection;
+    if (!connection || this.relayConnectionStatus !== "connected") {
+      return;
+    }
+    const url = new URL(`/v1/apps/${encodeURIComponent(connection.appId)}/automation-hosts`, connection.relayUrl);
+    try {
+      const response = await fetch(url, {
+        ...(connection.apiKey ? { headers: { Authorization: `Bearer ${connection.apiKey}` } } : {}),
+      });
+      if (!response.ok) {
+        throw new Error(`Relay returned HTTP ${response.status}.`);
+      }
+      const body = (await response.json()) as { hosts?: MrpAutomationHostStatus[] };
+      this.automationHosts = Array.isArray(body.hosts) ? body.hosts : [];
+      this.publishLiveState();
+    } catch (error) {
+      console.warn("Failed to refresh automation-host status.", error);
+    }
   }
 
   private connectRelay(): void {
@@ -546,6 +615,7 @@ export class ElectronMrpConsumerApplication {
     }
 
     const { apiKey, appId, relayUrl, sceneIds } = connection;
+    this.relayConnectionStatus = "connecting";
     for (const sceneId of sceneIds) {
       this.sceneStates.set(sceneId, new SceneState(sceneId, appId));
     }
@@ -559,9 +629,20 @@ export class ElectronMrpConsumerApplication {
       url: url.toString(),
       createSocket: (socketUrl) => new NodeWebSocketAdapter(socketUrl, apiKey),
       onOpen: () => {
+        this.relayConnectionStatus = "connected";
+        this.publishLiveState();
         this.relayClient?.send(ELECTRON_CAPABILITIES);
+        void this.refreshAutomationHostStatuses();
       },
       onMessage: (message: MrpMessage) => {
+        if (message.messageType === "event_result") {
+          this.interactionResults.resolve(message);
+          return;
+        }
+        if (message.messageType === "automation_run_status") {
+          this.recordAutomationRunStatus(message);
+          return;
+        }
         if (message.messageType !== "frame") {
           return;
         }
@@ -576,12 +657,13 @@ export class ElectronMrpConsumerApplication {
           } else {
             sceneState.applyDeltaFrame(message);
           }
-          this.liveState = this.createMrpConsumerState();
-          this.consumerWindow?.webContents.send(IPC_LIVE_STATE_UPDATE, this.liveState);
+          this.updateAutomationRunPublications(message.sceneId, message.timestamp);
+          this.publishLiveState();
         } catch (error) {
           console.error("Failed to apply MRP relay frame.", error);
           this.relayClient?.requestKeyframe(appId, message.sceneId, "error");
         }
+
       },
       onSequenceGap: (sceneId, expected, actual) => {
         console.warn(`MRP relay sequence gap for '${sceneId}'; expected ${expected}, received ${actual}.`);
@@ -589,8 +671,66 @@ export class ElectronMrpConsumerApplication {
       onError: (error) => {
         console.error("MRP relay connection failed.", error);
       },
+      onClose: () => {
+        this.relayConnectionStatus = "connecting";
+        this.publishLiveState();
+        this.interactionResults.rejectAll("The relay connection closed before the producer responded.");
+      },
     });
+    this.automationHostStatusTimer = setInterval(() => {
+      void this.refreshAutomationHostStatuses();
+    }, 5_000);
     this.relayClient.connect();
+  }
+
+  private recordAutomationRunStatus(message: AutomationRunStatusMessage): void {
+    const current = this.automationRuns.get(message.eventId);
+    const fragment = this.sceneStates
+      .get(message.sceneId)
+      ?.snapshot()
+      .fragments?.find((candidate) => candidate.fragmentId === message.fragmentId);
+    const publicationAlreadyUpdated =
+      current?.publicationStatus === "updated" || (fragment?.version ?? 0) > message.targetVersion;
+    const publicationStatus = publicationAlreadyUpdated
+      ? "updated"
+      : current?.publicationStatus === "not_received" || message.executionStatus === "timed_out"
+        ? "not_received"
+        : "awaiting";
+    this.automationRuns.set(message.eventId, {
+      ...message,
+      publicationStatus,
+      ...(current?.publishedAt
+        ? { publishedAt: current.publishedAt }
+        : publicationAlreadyUpdated
+          ? { publishedAt: fragment?.dataAsOf ?? message.observedAt }
+          : {}),
+    });
+    while (this.automationRuns.size > 50) {
+      const oldestEventId = this.automationRuns.keys().next().value;
+      if (typeof oldestEventId !== "string") {
+        break;
+      }
+      this.automationRuns.delete(oldestEventId);
+    }
+    this.publishLiveState();
+  }
+
+  private updateAutomationRunPublications(sceneId: string, publishedAt: string): void {
+    const fragments = this.sceneStates.get(sceneId)?.snapshot().fragments ?? [];
+    for (const [eventId, run] of this.automationRuns) {
+      if (run.sceneId !== sceneId || run.publicationStatus === "updated") {
+        continue;
+      }
+      const fragment = fragments.find((candidate) => candidate.fragmentId === run.fragmentId);
+      if (!fragment || fragment.version <= run.targetVersion) {
+        continue;
+      }
+      this.automationRuns.set(eventId, {
+        ...run,
+        publicationStatus: "updated",
+        publishedAt,
+      });
+    }
   }
 
   private async removeSceneFragment(
@@ -652,5 +792,72 @@ export class ElectronMrpConsumerApplication {
         detail: "The relay is unavailable. The fragment was not removed.",
       };
     }
+  }
+
+  private sendInteractionEvent(request: MrpInteractionEvent): Promise<MrpConsumerActionResult> {
+    const connection = this.options.connection;
+    const relayClient = this.relayClient;
+    const hasOneTarget = Boolean(request?.fragmentId) !== Boolean(request?.elementId);
+    if (
+      !connection ||
+      !relayClient ||
+      !request ||
+      request.appId !== connection.appId ||
+      !connection.sceneIds.includes(request.sceneId) ||
+      !hasOneTarget ||
+      !request.action ||
+      !Number.isInteger(request.baseSequence) ||
+      request.baseSequence < 0 ||
+      typeof request.payload !== "object" ||
+      request.payload === null
+    ) {
+      return Promise.resolve({
+        status: "rejected",
+        reasonCode: "invalid_action_payload",
+        detail: "The interaction request is invalid.",
+      });
+    }
+
+    const eventId = randomUUID();
+    const result = this.interactionResults.wait(eventId);
+    try {
+      relayClient.send({
+        messageType: "interaction_event",
+        eventId,
+        appId: request.appId,
+        sceneId: request.sceneId,
+        ...(request.fragmentId ? { fragmentId: request.fragmentId } : {}),
+        ...(request.elementId ? { elementId: request.elementId } : {}),
+        action: request.action,
+        baseSequence: request.baseSequence,
+        payload: request.payload,
+        timestamp: new Date().toISOString(),
+      });
+    } catch {
+      this.interactionResults.reject(eventId, "The relay is unavailable. The interaction was not submitted.");
+    }
+    return result.then((actionResult) => {
+      if (
+        actionResult.status === "accepted" &&
+        request.action === ACTION_AUTOMATION_RUN &&
+        request.fragmentId &&
+        actionResult.automationRun
+      ) {
+        this.recordAutomationRunStatus({
+          messageType: "automation_run_status",
+          eventId,
+          appId: request.appId,
+          sceneId: request.sceneId,
+          fragmentId: request.fragmentId,
+          producerId: actionResult.automationRun.producerId,
+          runId: actionResult.automationRun.runId,
+          executionSessionId: actionResult.automationRun.executionSessionId,
+          targetVersion: actionResult.automationRun.targetVersion,
+          executionStatus: "running",
+          observedAt: new Date().toISOString(),
+        });
+      }
+      return { ...actionResult, eventId };
+    });
   }
 }

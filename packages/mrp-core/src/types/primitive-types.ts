@@ -254,12 +254,14 @@ export type SceneElement =
 
 export type PrimitiveType = SceneElement["type"];
 
-const InteractionDescriptorSchema = z.object({
-  type: z.string().min(1),
-  action: z.string().min(1),
-  scope: z.string().min(1).optional(),
-  idField: z.string().min(1).optional(),
-});
+export const InteractionDescriptorSchema = z
+  .object({
+    type: z.string().min(1),
+    action: z.string().min(1),
+    scope: z.string().min(1).optional(),
+    idField: z.string().min(1).optional(),
+  })
+  .strict();
 
 const ElementMetadataSchema = z.object({
   dataAsOf: z.string().datetime().optional(),

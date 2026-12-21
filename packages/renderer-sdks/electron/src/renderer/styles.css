@@ -34,6 +34,7 @@ button {
   --mrp-border: #2a333d;
   --mrp-divider: #303a44;
   --mrp-accent: #4d9cff;
+  --mrp-success: #3fb950;
   --mrp-accent-surface: #213d5c;
   --mrp-error: #ff747c;
   --mrp-error-surface: rgba(122, 31, 39, 0.38);
@@ -84,7 +85,6 @@ button {
   background: transparent;
   cursor: pointer;
   place-items: center;
-  align-self: flex-start;
 }
 
 .mrp-settings-button:hover,
@@ -104,6 +104,51 @@ button {
   stroke-width: 1.5;
 }
 
+.mrp-navigation-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.mrp-automation-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 7px 8px;
+  color: var(--mrp-muted);
+  font-size: 0.72rem;
+  line-height: 1.25;
+  border: 1px solid var(--mrp-border);
+  border-radius: calc(var(--mrp-radius) * 0.7);
+  background: var(--mrp-surface);
+}
+
+.mrp-automation-status__dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mrp-muted);
+}
+
+.mrp-automation-status--connected .mrp-automation-status__dot {
+  background: var(--mrp-success);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mrp-success) 20%, transparent);
+}
+
+.mrp-automation-status--connecting .mrp-automation-status__dot {
+  background: var(--mrp-warning);
+  animation: mrp-status-pulse 1.2s ease-in-out infinite;
+}
+
+.mrp-automation-status--disconnected .mrp-automation-status__dot,
+.mrp-automation-status--unavailable .mrp-automation-status__dot {
+  background: var(--mrp-error);
+}
+
 .mrp-renderer-theme--electron-slate {
   letter-spacing: -0.01em;
 }
@@ -118,6 +163,7 @@ button {
   --mrp-border: #d5dde5;
   --mrp-divider: #e1e7ed;
   --mrp-accent-surface: #dbeafe;
+  --mrp-success: #1a7f37;
   --mrp-error: #b4232c;
   --mrp-error-surface: #fde8ea;
   --mrp-warning: #8a5b00;
@@ -132,6 +178,7 @@ button {
   --mrp-surface: #000;
   --mrp-surface-subtle: #000;
   --mrp-border: #fff;
+  --mrp-success: #00ff00;
   --mrp-divider: #fff;
   --mrp-accent: #ff0;
   --mrp-accent-surface: #000;
@@ -533,7 +580,10 @@ button {
   margin-inline-start: auto;
 }
 
-.mrp-fragment-menu {
+.mrp-fragment-menu,
+.mrp-fragment-run {
+  display: inline-grid;
+  place-items: center;
   flex: 0 0 auto;
   width: 28px;
   height: 28px;
@@ -546,10 +596,114 @@ button {
 }
 
 .mrp-fragment-menu:hover,
-.mrp-fragment-menu:focus-visible {
+.mrp-fragment-menu:focus-visible,
+.mrp-fragment-run:hover,
+.mrp-fragment-run:focus-visible {
   color: var(--mrp-text);
   border-color: var(--mrp-border);
   background: var(--mrp-surface-subtle);
+}
+
+.mrp-fragment-run:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.mrp-fragment-run--accepted:disabled {
+  color: var(--mrp-accent);
+  cursor: default;
+  opacity: 1;
+}
+
+.mrp-fragment-run__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 190px;
+  color: var(--mrp-muted);
+  font-size: 0.72rem;
+  line-height: 1.25;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.mrp-fragment-run__spinner {
+  display: block;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  border: 2px solid color-mix(in srgb, currentColor 32%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: mrp-spin 0.75s linear infinite;
+}
+
+@keyframes mrp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mrp-status-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mrp-fragment-run__spinner,
+  .mrp-automation-status--connecting .mrp-automation-status__dot {
+    animation: none;
+  }
+}
+
+.mrp-interaction-error {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  color: var(--mrp-error);
+  border: 1px solid var(--mrp-error);
+  border-radius: 7px;
+  background: var(--mrp-error-surface);
+  font-size: 12px;
+}
+
+.mrp-interaction-error__message {
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.mrp-interaction-error__dismiss {
+  display: grid;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  color: currentColor;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  place-items: center;
+}
+
+.mrp-interaction-error__dismiss:hover,
+.mrp-interaction-error__dismiss:focus-visible {
+  border-color: currentColor;
+  background: var(--mrp-surface);
+}
+
+.mrp-interaction-error__dismiss svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.75;
 }
 
 .mrp-hidden-fragments {

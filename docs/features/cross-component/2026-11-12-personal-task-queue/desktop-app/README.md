@@ -30,7 +30,7 @@ The exact host/SDK interface remains implementation work.
 app and scene identity, and selects `paths.stateDirectory/electron` for current Electron
 user data. `packages/mrp-app-manager/src/app-profile-manager.ts` already resolves the
 profile's `stateDirectory`; reuse that resolved root rather than constructing one from
-display names. `apps/desktop/src/profile-launch.test.ts` is existing launch/isolation coverage,
+display names. `apps/desktop/tests/profile-launch.test.ts` is existing launch/isolation coverage,
 not widget-state coverage.
 
 Resolve widget storage in the host, enforce containment and safe identifier mapping, reject

@@ -97,7 +97,7 @@ npm run typecheck --workspace @mrp/desktop-app
 
 Run from the root after building the app-manager and Electron SDK. Existing tests verify
 profile/environment precedence, isolated options, secret injection, and user-data path
-checks ([src/profile-launch.test.ts:13](./src/profile-launch.test.ts#L13)).
+checks ([tests/profile-launch.test.ts:13](./tests/profile-launch.test.ts#L13)).
 Rendering and relay recovery are delegated to the SDK
 ([../../packages/renderer-sdks/electron/src/main/mrp-consumer-application.ts:540](../../packages/renderer-sdks/electron/src/main/mrp-consumer-application.ts#L540)).
 

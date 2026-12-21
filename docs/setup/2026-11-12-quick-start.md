@@ -59,6 +59,29 @@ when no interactive terminal is available.
 Restart Copilot after the command completes so the host reloads its MCP configuration and
 rediscovers the skill.
 
+The current setup command does not yet install the planned GitHub Copilot agent controller extension or
+manage schema-version-2 host connections and bindings. Publication works without that control
+plane.
+Interactive Play against a real saved Copilot automation requires installing the production
+extension package, creating the app-scoped agent controller session, starting its authenticated
+adapter WebSocket, and persisting the binding. The production path is implemented and live
+accepted, but normal setup does not automate those provisioning steps yet. Follow
+[GitHub Copilot Play acceptance](./2026-12-21-github-copilot-play-acceptance.md) for the
+current manual procedure.
+
+Create that controller as a local chat with `coordinate_with_creator: false`; coordinated
+children relay every polling turn to their parent and can generate repeated update sounds.
+
+The local resolver supports an `os-credential://mrp/<appId>/<hostId>` reference backed by
+macOS Keychain, Windows Credential Manager, or Linux Secret Service. Current setup does not
+yet create that secret or install the controller extension. Cloud relay access uses a
+separate outbound credential or workload identity; it never reuses or receives the local
+agent-controller pairing secret.
+
+The Copilot controller path is host-specific. Claude, Codex, and other automation hosts need
+their own adapter strategies and may use direct lifecycle APIs instead of an extension and
+agent controller session.
+
 ## 2. Start the Local Relay
 
 Create the relay's local environment file once:
@@ -76,6 +99,10 @@ npm start --workspace @mrp/relay
 The start script loads `packages/mrp-relay/.env`. With the example values, the development
 relay listens on `http://127.0.0.1:47821` without authentication. Do not expose this
 unauthenticated listener beyond loopback.
+
+Packaged startup discovers every valid profile under the configured MRP home and composes
+automation hosts and bindings for all successfully configured apps. The relay is not coupled
+to one selected app; an invalid automation runtime is reported and isolated to its owner.
 
 ## 3. Verify the Copilot-Managed MCP Services
 
@@ -120,8 +147,9 @@ child-process registration over a host-specific custom alias or wrapper unless y
 verified the exact generated launch command. Using Node as the executable avoids depending on
 generated JavaScript or npm shim execute permissions.
 
-In a fresh representative session, confirm the authoring host discovers `mrp_list_apps`, `mrp_get_app`,
-`mrp_create_app`, and `mrp_update_app`, and that the automation runtime discovers
+In a fresh representative session, confirm the authoring host discovers `mrp_list_apps`,
+`mrp_get_app`, `mrp_create_app`, `mrp_update_app`, `mrp_upsert_automation_host`, and
+`mrp_upsert_automation_binding`, and that the automation runtime discovers
 `mrp_upsert_scene_fragment`; an enabled entry in a
 settings UI proves only that configuration was accepted, not that the child process launched
 or advertised its tools. A safe discovery probe may call the tool with an empty object and
@@ -158,6 +186,11 @@ the selected profile is missing or invalid.
 MRP Desktop resolves `~/.mrp/apps/dev-cockpit/app.json`, uses isolated Electron state under
 the profile, and stores selected Dock and menu-bar resources under the profile's
 `appearance/` directory.
+
+Current manifests use schema version 2 and strict version 1 manifests are migrated in memory
+when read. The multi-host model uses an `automation.hosts` array plus
+`automation.bindings` entries that reference `hostId` in the same `app.json`; it does not add
+host configuration or lifecycle authority to relay `snapshot.json`.
 
 The environment-only launch remains available when no profile is selected:
 
@@ -262,14 +295,19 @@ MRP delivery failure must not fail or replace the primary automation result.
 - A loopback relay works only for producers and consumers in the same reachable local
   environment.
 - The Electron client is the only implemented reference client SDK.
-- Producer-authoritative mutation routing is incomplete. A table may declare a reorder
-  interaction, but the automation must not claim that priority changes were persisted.
+- Producer-authoritative Play is implemented for a declared fragment action bound to a saved
+  GitHub Copilot automation. Automated controller provisioning/repair, managed persistent
+  sort proposals, and revision-checked apply remain unavailable.
+- Table sorting is currently consumer-local presentation. The app must not claim that a sort
+  changed the automation's saved prompt or that row order was persisted to a domain source.
 - Remote relay deployment and the complete first-scene bootstrap experience remain
   follow-up work.
 
 ## Next Reading
 
 - [Additive automation integration](./2026-11-12-automation-integration-guide.md)
+- [GitHub Copilot Play acceptance](./2026-12-21-github-copilot-play-acceptance.md)
 - [MCP and MRP architecture](../architecture/2026-11-12-mcp-and-mrp.md)
+- [Automation adapter and managed configuration](../architecture/2026-12-16-automation-adapter-and-managed-configuration.md)
 - [Protocol specification v0.2](../architecture/2026-11-30-mrp-spec-v0.2.md)
 - [Producer-authoritative interactions](../features/cross-component/2026-11-12-producer-authoritative-interactions/)

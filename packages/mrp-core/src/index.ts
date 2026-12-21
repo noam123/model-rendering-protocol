@@ -1,6 +1,7 @@
 export * from "./types/primitive-types.js";
 export * from "./types/message-types.js";
 export * from "./types/interaction-types.js";
+export * from "./types/interaction-schemas.js";
 export * from "./types/status-types.js";
 export * from "./types/client-types.js";
 export * from "./types/state-types.js";

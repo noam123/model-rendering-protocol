@@ -19,5 +19,5 @@ preferences, or decide when an automation is obsolete.
 
 Fragment ownership metadata must be sufficient to filter a complete fragment without exposing
 element payloads through inventory. Producer silence never becomes lifecycle evidence. Core
-tests in `src/state/scene-state.test.ts` verify snapshot behavior and descriptor retention.
+tests in `tests/state/scene-state.test.ts` verify snapshot behavior and descriptor retention.
 Explicit `active`, `disabled`, and `orphaned` state remains deferred.

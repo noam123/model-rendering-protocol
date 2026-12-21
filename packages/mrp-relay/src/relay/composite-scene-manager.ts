@@ -1,4 +1,10 @@
-import type { CompositeSceneConfiguration, KeyFrame, SceneFragmentInventoryEntry, SceneFragmentUpdate } from "@mrp/core";
+import type {
+  CompositeSceneConfiguration,
+  InteractionDescriptor,
+  KeyFrame,
+  SceneFragmentInventoryEntry,
+  SceneFragmentUpdate,
+} from "@mrp/core";
 import { RelayStateStorageError } from "../errors/storage/relay-state-storage-error.js";
 import {
   RELAY_STATE_SCHEMA_VERSION,
@@ -16,16 +22,31 @@ import {
   resolveFragmentStatus,
 } from "./composite-scene-utils.js";
 
+export interface FragmentPublication {
+  appId: string;
+  sceneId: string;
+  fragmentId: string;
+  producerId: string;
+  version: number;
+  publishedAt: string;
+}
+
 /**
  * Atomically composes independently owned producer fragments into one MRP scene.
  * Canonical mutations are committed through the configured state store before becoming live.
  */
 export class CompositeSceneManager {
   private readonly scenes = new Map<string, CompositeSceneRecord>();
+  private readonly publicationListeners = new Set<(publication: FragmentPublication) => void>();
   private initialization?: Promise<void>;
   private mutationTail: Promise<void> = Promise.resolve();
 
   constructor(private readonly stateStore: RelayStateStore) {}
+
+  public subscribePublications(listener: (publication: FragmentPublication) => void): () => void {
+    this.publicationListeners.add(listener);
+    return () => this.publicationListeners.delete(listener);
+  }
 
   /** Restores canonical snapshots exactly once before state is read or mutated. */
   public async initialize(): Promise<void> {
@@ -64,6 +85,7 @@ export class CompositeSceneManager {
         fragmentId: update.fragmentId,
         producerId: update.producerId,
         label: update.label,
+        ...(update.interactions ? { interactions: update.interactions } : {}),
         ...(dataAsOf ? { dataAsOf } : {}),
         elements: update.elements ?? previous?.elements ?? [],
         ...(retainedStatus ? { status: retainedStatus } : {}),
@@ -83,6 +105,16 @@ export class CompositeSceneManager {
       const frame = this.createFrame(candidateRecord);
       candidateRecord.latestFrame = frame;
       await this.commitCandidate(configuration.appId, configuration.sceneId, candidateRecord);
+      for (const listener of this.publicationListeners) {
+        listener({
+          appId: configuration.appId,
+          sceneId: configuration.sceneId,
+          fragmentId: fragment.fragmentId,
+          producerId: fragment.producerId,
+          version: fragment.version,
+          publishedAt: fragment.lastPublishedAt,
+        });
+      }
       return frame;
     });
   }
@@ -90,6 +122,44 @@ export class CompositeSceneManager {
   /** Returns the latest composed keyframe for reconnect replay. */
   public getLatestFrame(appId: string, sceneId: string): KeyFrame | undefined {
     return this.scenes.get(this.sceneKey(appId, sceneId))?.latestFrame;
+  }
+
+  /** Resolves the producer and declared actions for one fragment or element target. */
+  public resolveInteractionTarget(
+    appId: string,
+    sceneId: string,
+    target: { fragmentId?: string; elementId?: string },
+  ): { producerId: string; fragmentId: string; fragmentVersion: number; interactions: InteractionDescriptor[] } | undefined {
+    const record = this.scenes.get(this.sceneKey(appId, sceneId));
+    if (!record) {
+      return undefined;
+    }
+    if (target.fragmentId) {
+      const fragment = record.fragments.get(target.fragmentId);
+      return fragment
+        ? {
+            producerId: fragment.producerId,
+            fragmentId: fragment.fragmentId,
+            fragmentVersion: fragment.version,
+            interactions: fragment.interactions ?? [],
+          }
+        : undefined;
+    }
+    if (!target.elementId) {
+      return undefined;
+    }
+    for (const fragment of record.fragments.values()) {
+      const element = fragment.elements.find((candidate) => candidate.id === target.elementId);
+      if (element) {
+        return {
+          producerId: fragment.producerId,
+          fragmentId: fragment.fragmentId,
+          fragmentVersion: fragment.version,
+          interactions: element.interactions ?? [],
+        };
+      }
+    }
+    return undefined;
   }
 
   /** Returns metadata-only inventory without exposing fragment element payloads. */
@@ -267,6 +337,7 @@ export class CompositeSceneManager {
       producerId: fragment.producerId,
       label: fragment.label,
       elementIds: fragment.elements.map((element) => element.id),
+      ...(fragment.interactions ? { interactions: fragment.interactions } : {}),
       version: fragment.version,
       lastPublishedAt: fragment.lastPublishedAt,
     };

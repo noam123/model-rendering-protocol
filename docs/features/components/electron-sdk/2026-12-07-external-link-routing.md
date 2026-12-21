@@ -33,7 +33,7 @@ applies to all Electron SDK hosts.
 
 ## Validation
 
-`packages/renderer-sdks/electron/src/main/external-link.test.ts` covers accepted HTTP(S)
+`packages/renderer-sdks/electron/tests/main/external-link.test.ts` covers accepted HTTP(S)
 destinations, normalization, malformed input, and rejected schemes. Electron SDK type checking,
 tests, and build validate the integration.
 

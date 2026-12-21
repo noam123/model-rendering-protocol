@@ -537,11 +537,11 @@ planner, task store, or functioning bidirectional task control is asserted.
 
 Existing tests cover publication and app-scoped transport, not this design:
 `"publishes through app-scoped fragment ingress and preserves the legacy route"`
-([server.auth.test.ts:117](../../packages/mrp-relay/src/server.auth.test.ts#L117)) and
+([server.auth.test.ts:117](../../packages/mrp-relay/tests/server.auth.test.ts#L117)) and
 `"isolates websocket delivery for identical scene IDs in different apps"`
-([server.auth.test.ts:233](../../packages/mrp-relay/src/server.auth.test.ts#L233)).
+([server.auth.test.ts:233](../../packages/mrp-relay/tests/server.auth.test.ts#L233)).
 The capability test checks advertised primitives, not durable interaction handling
-([capabilities.test.ts:5](../../packages/renderer-sdks/electron/src/shared/capabilities.test.ts#L5)).
+([capabilities.test.ts:5](../../packages/renderer-sdks/electron/tests/shared/capabilities.test.ts#L5)).
 
 ### Proposed Implementation Acceptance
 

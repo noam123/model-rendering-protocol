@@ -5,7 +5,9 @@ import {
   IPC_GET_LIVE_STATE,
   IPC_LIVE_STATE_UPDATE,
   IPC_REMOVE_SCENE_FRAGMENT,
+  IPC_REFRESH_SCENE_FRAGMENT,
   IPC_RESET_APPEARANCE_ICONS,
+  IPC_SEND_INTERACTION_EVENT,
 } from "../shared/channels.js";
 import { ELECTRON_CAPABILITIES } from "../shared/capabilities.js";
 import type {
@@ -15,6 +17,7 @@ import type {
   MrpConsumerState,
   MrpPreloadApi,
   RemoveSceneFragmentRequest,
+  RefreshSceneFragmentRequest,
 } from "../types/mrp-consumer-types.js";
 
 const emptyState: MrpConsumerState = {
@@ -22,6 +25,9 @@ const emptyState: MrpConsumerState = {
   primarySceneId: null,
   sceneIds: [],
   scenes: [],
+  relayConnectionStatus: "disconnected",
+  automationHosts: [],
+  automationRuns: [],
 };
 
 const api: MrpPreloadApi = {
@@ -32,14 +38,14 @@ const api: MrpPreloadApi = {
     const liveState = await ipcRenderer.invoke(IPC_GET_LIVE_STATE);
     return liveState ?? emptyState;
   },
-  async sendInteractionEvent(_event: MrpInteractionEvent): Promise<MrpConsumerActionResult> {
-    return {
-      status: "rejected",
-      detail: "Producer-authoritative interaction routing is not implemented.",
-    };
+  async sendInteractionEvent(event: MrpInteractionEvent): Promise<MrpConsumerActionResult> {
+    return ipcRenderer.invoke(IPC_SEND_INTERACTION_EVENT, event);
   },
   async removeSceneFragment(request: RemoveSceneFragmentRequest): Promise<MrpConsumerActionResult> {
     return ipcRenderer.invoke(IPC_REMOVE_SCENE_FRAGMENT, request);
+  },
+  async refreshSceneFragment(request: RefreshSceneFragmentRequest) {
+    return ipcRenderer.invoke(IPC_REFRESH_SCENE_FRAGMENT, request);
   },
   async getAppearanceSettings() {
     return ipcRenderer.invoke(IPC_GET_APPEARANCE_SETTINGS);

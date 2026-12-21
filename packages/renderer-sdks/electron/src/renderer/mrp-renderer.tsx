@@ -5,6 +5,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from "react";
 import type { SceneElement, SceneFragmentDescriptor, SceneLayout, SceneStyle, SceneStatus } from "@mrp/core";
+import { ACTION_AUTOMATION_RUN } from "@mrp/core/interactions";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { KpiSummaryWidget } from "./widgets/KpiSummaryWidget.js";
 import { MetricGroupWidget } from "./widgets/MetricGroupWidget.js";
@@ -25,6 +26,11 @@ import {
 } from "./fragment-grid-layout-utils.js";
 import { collectUpdatedProducerIds, producerIdsForScene, resolveFragmentSceneId } from "./fragment-navigation-utils.js";
 import type { FragmentGridPlacement } from "../types/fragment-grid-layout-types.js";
+import type {
+  MrpAutomationHostStatus,
+  MrpConsumerAutomationRunStatus,
+  MrpRelayConnectionStatus,
+} from "../types/mrp-consumer-types.js";
 
 const HIDDEN_FRAGMENT_STORAGE_PREFIX = "mrp.hiddenFragments.";
 const FRAGMENT_GRID_STORAGE_PREFIX = "mrp.fragmentGrid.";
@@ -163,6 +169,92 @@ function OperationalStatusBanner({
   );
 }
 
+export function InteractionErrorNotice({
+  fragment,
+  message,
+  onDismiss,
+}: {
+  fragment: SceneFragmentDescriptor;
+  message: string;
+  onDismiss: () => void;
+}) {
+  return (
+    <div className="mrp-interaction-error" role="alert">
+      <span className="mrp-interaction-error__message">{message}</span>
+      <button
+        type="button"
+        className="mrp-interaction-error__dismiss"
+        aria-label={`Dismiss ${fragment.label} interaction error`}
+        title="Dismiss"
+        onClick={onDismiss}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M4 4l8 8M12 4l-8 8" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+export function AutomationConnectionStatus({
+  relayStatus,
+  automationHosts,
+}: {
+  relayStatus: MrpRelayConnectionStatus;
+  automationHosts: MrpAutomationHostStatus[];
+}) {
+  const authenticatedHosts = automationHosts.filter((host) => host.status === "authenticated");
+  const singleHost = authenticatedHosts[0] ?? automationHosts[0];
+  const state =
+    relayStatus !== "connected"
+      ? "connecting"
+      : authenticatedHosts.length > 0
+        ? "connected"
+        : automationHosts.length > 0
+          ? "disconnected"
+          : "unavailable";
+  const label =
+    state === "connected"
+      ? authenticatedHosts.length === 1
+        ? singleHost?.displayName ?? "Automation controller"
+        : `${authenticatedHosts.length} automation controllers`
+      : state === "connecting"
+        ? "Relay connecting"
+        : state === "disconnected"
+          ? `${singleHost?.displayName ?? "Automation controller"} disconnected`
+          : "Automation controller unavailable";
+  const hostSummary = automationHosts
+    .map((host) => `${host.displayName} (${host.hostId}): ${host.status}`)
+    .join(", ");
+  return (
+    <span
+      className={`mrp-automation-status mrp-automation-status--${state}`}
+      role="status"
+      title={hostSummary || label}
+    >
+      <span className="mrp-automation-status__dot" aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
+function formatExecutionStatus(status: MrpConsumerAutomationRunStatus["executionStatus"]): string {
+  switch (status) {
+    case "running":
+      return "Running";
+    case "needs_input":
+      return "Needs input";
+    case "completed":
+      return "Completed";
+    case "failed":
+      return "Failed";
+    case "timed_out":
+      return "Monitor timed out";
+    default:
+      return "Status unavailable";
+  }
+}
+
 function renderElement(element: SceneElement, appId: string | null, sceneId: string | null): JSX.Element | null {
   switch (element.type) {
     case "metric":
@@ -210,6 +302,9 @@ export function MrpRenderer({
   sceneIds,
   scenes,
   layoutCustomizationEnabled = false,
+  relayConnectionStatus = "disconnected",
+  automationHosts = [],
+  automationRuns = [],
 }: {
   appId: string | null;
   primarySceneId: string | null;
@@ -226,6 +321,9 @@ export function MrpRenderer({
     status?: SceneStatus;
   }>;
   layoutCustomizationEnabled?: boolean;
+  relayConnectionStatus?: MrpRelayConnectionStatus;
+  automationHosts?: MrpAutomationHostStatus[];
+  automationRuns?: MrpConsumerAutomationRunStatus[];
 }) {
   const [activeSceneId, setActiveSceneId] = useState<string | null>(primarySceneId ?? sceneIds[0] ?? null);
   const [unseenProducerIds, setUnseenProducerIds] = useState<Set<string>>(new Set());
@@ -245,6 +343,15 @@ export function MrpRenderer({
   const status = activeScene?.status;
   const [hiddenFragmentIds, setHiddenFragmentIds] = useState<Set<string>>(() => loadHiddenFragmentIds(appId, sceneId));
   const [managedFragment, setManagedFragment] = useState<SceneFragmentDescriptor | null>(null);
+  const [automationRunPhases, setAutomationRunPhases] = useState<
+    Map<string, "submitting" | "accepted">
+  >(
+    new Map(),
+  );
+  const [optimisticAutomationRuns, setOptimisticAutomationRuns] = useState<
+    Map<string, MrpConsumerAutomationRunStatus>
+  >(new Map());
+  const [interactionErrors, setInteractionErrors] = useState<Map<string, string>>(new Map());
   const [showHiddenFragments, setShowHiddenFragments] = useState(false);
   const [removalError, setRemovalError] = useState<string | null>(null);
   const [appearanceSettings, setAppearanceSettings] = useState<Awaited<
@@ -265,6 +372,7 @@ export function MrpRenderer({
     startPlacement: FragmentGridPlacement;
   } | null>(null);
   const fragmentGridRef = useRef<HTMLDivElement>(null);
+  const suppressCardActivationRef = useRef(false);
 
   useEffect(() => {
     const { currentVersions, updatedProducerIds } = collectUpdatedProducerIds(
@@ -395,7 +503,7 @@ export function MrpRenderer({
         ),
       );
     };
-    const onPointerUp = () => {
+    const onPointerEnd = () => {
       setGridGesture(null);
       setFragmentGridPlacements((current) => {
         if (appId && sceneId) {
@@ -403,12 +511,17 @@ export function MrpRenderer({
         }
         return current;
       });
+      window.setTimeout(() => {
+        suppressCardActivationRef.current = false;
+      }, 0);
     };
     window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", onPointerUp, { once: true });
+    window.addEventListener("pointerup", onPointerEnd, { once: true });
+    window.addEventListener("pointercancel", onPointerEnd, { once: true });
     return () => {
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointerup", onPointerEnd);
+      window.removeEventListener("pointercancel", onPointerEnd);
     };
   }, [appId, fragmentGridColumns, fragmentGridWidth, gridGesture, sceneId]);
 
@@ -417,6 +530,14 @@ export function MrpRenderer({
     if (appId && sceneId) {
       saveHiddenFragmentIds(appId, sceneId, next);
     }
+  }
+
+  function dismissInteractionError(fragmentId: string): void {
+    setInteractionErrors((current) => {
+      const next = new Map(current);
+      next.delete(fragmentId);
+      return next;
+    });
   }
 
   function hideFragment(fragment: SceneFragmentDescriptor): void {
@@ -477,6 +598,8 @@ export function MrpRenderer({
       return;
     }
     event.preventDefault();
+    event.stopPropagation();
+    suppressCardActivationRef.current = true;
     setGridGesture({
       fragmentId: placement.fragmentId,
       mode,
@@ -581,6 +704,9 @@ export function MrpRenderer({
   }
 
   function shouldActivateCard(event: ReactMouseEvent<HTMLElement>): boolean {
+    if (suppressCardActivationRef.current) {
+      return false;
+    }
     const target = event.target;
     if (!(target instanceof Element) || target === event.currentTarget) {
       return true;
@@ -600,9 +726,135 @@ export function MrpRenderer({
     activateFragmentScene(fragment, targetSceneId);
   }
 
+  function declaresAutomationRun(fragment: SceneFragmentDescriptor): boolean {
+    return fragment.interactions?.some((interaction) => interaction.action === ACTION_AUTOMATION_RUN) ?? false;
+  }
+
+  async function runFragmentAutomation(fragment: SceneFragmentDescriptor): Promise<void> {
+    if (!appId || !sceneId || !declaresAutomationRun(fragment) || automationRunPhases.has(fragment.fragmentId)) {
+      return;
+    }
+    setAutomationRunPhases((current) => new Map(current).set(fragment.fragmentId, "submitting"));
+    setInteractionErrors((current) => {
+      const next = new Map(current);
+      next.delete(fragment.fragmentId);
+      return next;
+    });
+    const result = await window.mrp.sendInteractionEvent({
+      appId,
+      sceneId,
+      fragmentId: fragment.fragmentId,
+      action: ACTION_AUTOMATION_RUN,
+      baseSequence: activeScene?.sequence ?? 0,
+      payload: { reason: "manual" },
+    });
+    if (result.status === "rejected") {
+      setAutomationRunPhases((current) => {
+        const next = new Map(current);
+        next.delete(fragment.fragmentId);
+        return next;
+      });
+      setInteractionErrors((current) =>
+        new Map(current).set(fragment.fragmentId, result.detail ?? "The automation run was rejected."),
+      );
+      return;
+    }
+    if (result.eventId && result.automationRun) {
+      setOptimisticAutomationRuns((current) =>
+        new Map(current).set(result.eventId!, {
+          messageType: "automation_run_status",
+          eventId: result.eventId!,
+          appId,
+          sceneId,
+          fragmentId: fragment.fragmentId,
+          producerId: result.automationRun!.producerId,
+          runId: result.automationRun!.runId,
+          executionSessionId: result.automationRun!.executionSessionId,
+          targetVersion: result.automationRun!.targetVersion,
+          executionStatus: "running",
+          observedAt: new Date().toISOString(),
+          publicationStatus: "awaiting",
+        }),
+      );
+      setAutomationRunPhases((current) => {
+        const next = new Map(current);
+        next.delete(fragment.fragmentId);
+        return next;
+      });
+      return;
+    }
+    setAutomationRunPhases((current) => new Map(current).set(fragment.fragmentId, "accepted"));
+    window.setTimeout(() => {
+      setAutomationRunPhases((current) => {
+        const next = new Map(current);
+        next.delete(fragment.fragmentId);
+        return next;
+      });
+    }, 5_000);
+  }
+
   function renderFragmentActions(fragment: SceneFragmentDescriptor): JSX.Element {
+    const phase = automationRunPhases.get(fragment.fragmentId);
+    const runStatus = [...automationRuns, ...optimisticAutomationRuns.values()]
+      .filter((run) => run.fragmentId === fragment.fragmentId && run.sceneId === sceneId)
+      .sort((left, right) => right.observedAt.localeCompare(left.observedAt))[0];
+    const publishedFragmentState = fragment.status?.state;
+    const statusLabel = runStatus
+      ? runStatus.publicationStatus === "updated"
+        ? publishedFragmentState === "error"
+          ? "MRP reported error"
+          : publishedFragmentState === "degraded"
+            ? "Update degraded"
+            : "Update received"
+        : runStatus.publicationStatus === "not_received"
+          ? "Update not received"
+        : runStatus.executionStatus === "completed"
+          ? "Awaiting update"
+          : formatExecutionStatus(runStatus.executionStatus)
+      : phase === "submitting"
+        ? "Sending run request"
+        : phase === "accepted"
+          ? "Run accepted"
+          : null;
+    const runIsPending =
+      runStatus !== undefined &&
+      runStatus.publicationStatus !== "updated" &&
+      (["running", "needs_input", "unknown"].includes(runStatus.executionStatus) ||
+        (runStatus.executionStatus === "completed" && runStatus.publicationStatus === "awaiting"));
+    const showBusyIndicator = phase !== undefined || runIsPending;
+    const actionLabel =
+      phase === "submitting"
+        ? `Sending ${fragment.label} run request`
+        : phase === "accepted"
+          ? `${fragment.label} run accepted`
+          : runIsPending
+            ? `${fragment.label} automation is active`
+          : `Run ${fragment.label} automation`;
     return (
       <div className="mrp-widget-toolbar__actions">
+        {declaresAutomationRun(fragment) ? (
+          <>
+            {statusLabel ? (
+              <span className="mrp-fragment-run__status" role="status">
+                {statusLabel}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              className={`mrp-fragment-run${phase ? ` mrp-fragment-run--${phase}` : ""}`}
+              aria-label={actionLabel}
+              title={actionLabel}
+              disabled={showBusyIndicator || relayConnectionStatus !== "connected"}
+              onClick={() => void runFragmentAutomation(fragment)}
+            >
+              {showBusyIndicator ? (
+                <span className="mrp-fragment-run__spinner" aria-hidden="true" />
+              ) : (
+                <span aria-hidden="true">▶</span>
+              )}
+            </button>
+          </>
+        ) : null}
         <button
           type="button"
           className="mrp-fragment-menu"
@@ -631,7 +883,7 @@ export function MrpRenderer({
         `mrp-radius--${style?.radius ?? "medium"}`,
       ].join(" ")}
     >
-      {sceneIds.length > 0 || appearanceSettings?.enabled ? (
+      {sceneIds.length > 0 || appearanceSettings?.enabled || appId ? (
         <div className="mrp-navigation-row">
           {sceneIds.length > 0 ? (
             <nav className="mrp-navigation" aria-label="App scenes">
@@ -657,22 +909,32 @@ export function MrpRenderer({
               })}
             </nav>
           ) : null}
-          {appearanceSettings?.enabled ? (
-            <button
-              type="button"
-              className="mrp-settings-button"
-              aria-label="Appearance settings"
-              title="Appearance settings"
-              onClick={() => {
-                setShowAppearanceSettings(true);
-                setAppearanceError(null);
-              }}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" />
-                <path d="m19 13.5 1.5 1.2-2 3.4-1.8-.7a7.7 7.7 0 0 1-2.2 1.3l-.3 1.9h-4l-.3-1.9a7.7 7.7 0 0 1-2.2-1.3l-1.8.7-2-3.4L5.4 13.5a7.4 7.4 0 0 1 0-2.6L3.9 9.7l2-3.4 1.8.7a7.7 7.7 0 0 1 2.2-1.3l.3-1.9h4l.3 1.9A7.7 7.7 0 0 1 16.7 7l1.8-.7 2 3.4-1.5 1.2a7.4 7.4 0 0 1 0 2.6Z" />
-              </svg>
-            </button>
+          {appId || appearanceSettings?.enabled ? (
+            <div className="mrp-navigation-footer">
+              {appId ? (
+                <AutomationConnectionStatus
+                  relayStatus={relayConnectionStatus}
+                  automationHosts={automationHosts}
+                />
+              ) : null}
+              {appearanceSettings?.enabled ? (
+                <button
+                  type="button"
+                  className="mrp-settings-button"
+                  aria-label="Appearance settings"
+                  title="Appearance settings"
+                  onClick={() => {
+                    setShowAppearanceSettings(true);
+                    setAppearanceError(null);
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" />
+                    <path d="m19 13.5 1.5 1.2-2 3.4-1.8-.7a7.7 7.7 0 0 1-2.2 1.3l-.3 1.9h-4l-.3-1.9a7.7 7.7 0 0 1-2.2-1.3l-1.8.7-2-3.4L5.4 13.5a7.4 7.4 0 0 1 0-2.6L3.9 9.7l2-3.4 1.8.7a7.7 7.7 0 0 1 2.2-1.3l.3-1.9h4l.3 1.9A7.7 7.7 0 0 1 16.7 7l1.8-.7 2 3.4-1.5 1.2a7.4 7.4 0 0 1 0 2.6Z" />
+                  </svg>
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -792,6 +1054,13 @@ export function MrpRenderer({
                       {renderFragmentActions(fragment)}
                     </header>
                     <div className="mrp-fragment-card__content">
+                      {interactionErrors.get(fragment.fragmentId) ? (
+                        <InteractionErrorNotice
+                          fragment={fragment}
+                          message={interactionErrors.get(fragment.fragmentId)!}
+                          onDismiss={() => dismissInteractionError(fragment.fragmentId)}
+                        />
+                      ) : null}
                       {fragmentElements.map((element) => (
                         <div className="mrp-fragment-card__element" key={element.id}>
                           <OperationalStatusBanner status={element.status} placement="widget" />
@@ -863,6 +1132,13 @@ export function MrpRenderer({
                       ) : null}
                       {renderFragmentActions(fragment)}
                     </header>
+                  ) : null}
+                  {fragment && interactionErrors.get(fragment.fragmentId) ? (
+                    <InteractionErrorNotice
+                      fragment={fragment}
+                      message={interactionErrors.get(fragment.fragmentId)!}
+                      onDismiss={() => dismissInteractionError(fragment.fragmentId)}
+                    />
                   ) : null}
                   <OperationalStatusBanner status={element.status} placement="widget" />
                   {renderElement(element, appId, sceneId)}

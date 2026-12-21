@@ -1,5 +1,8 @@
 import type {
   CapabilitiesMessage,
+  AutomationRunStatusMessage,
+  EventResultMessage,
+  InteractionErrorCode,
   InteractionEventMessage,
   SceneElement,
   SceneFragmentDescriptor,
@@ -20,6 +23,20 @@ export interface MrpConsumerSceneState {
   status?: SceneStatus;
 }
 
+export type MrpRelayConnectionStatus = "connecting" | "connected" | "disconnected";
+
+export interface MrpAutomationHostStatus {
+  hostId: string;
+  displayName: string;
+  status: "stopped" | "listening" | "authenticated" | "disconnected";
+  authenticatedAt?: string;
+}
+
+export interface MrpConsumerAutomationRunStatus extends AutomationRunStatusMessage {
+  publicationStatus: "awaiting" | "updated" | "not_received";
+  publishedAt?: string;
+}
+
 /** Renderer state derived from every configured scene in one MRP app. */
 export interface MrpConsumerState {
   appId: string | null;
@@ -27,6 +44,9 @@ export interface MrpConsumerState {
   sceneIds: string[];
   scenes: MrpConsumerSceneState[];
   layoutCustomizationEnabled?: boolean;
+  relayConnectionStatus?: MrpRelayConnectionStatus;
+  automationHosts?: MrpAutomationHostStatus[];
+  automationRuns?: MrpConsumerAutomationRunStatus[];
 }
 
 /** Initial dimensions and display mode for the consumer window. */
@@ -38,12 +58,15 @@ export interface MrpConsumerWindowBounds {
 
 export type MrpInteractionEvent = Pick<
   InteractionEventMessage,
-  "appId" | "sceneId" | "elementId" | "action" | "baseSequence" | "payload"
+  "appId" | "sceneId" | "fragmentId" | "elementId" | "action" | "baseSequence" | "payload"
 >;
 
 export interface MrpConsumerActionResult {
   status: "accepted" | "rejected";
+  eventId?: string;
+  reasonCode?: InteractionErrorCode;
   detail?: string;
+  automationRun?: EventResultMessage["automationRun"];
 }
 
 export interface RemoveSceneFragmentRequest {
@@ -51,6 +74,16 @@ export interface RemoveSceneFragmentRequest {
   sceneId: string;
   fragmentId: string;
   version: number;
+}
+
+export interface RefreshSceneFragmentRequest {
+  appId: string;
+  sceneId: string;
+  fragmentId: string;
+}
+
+export interface RefreshSceneFragmentResult extends MrpConsumerActionResult {
+  errorCode?: "pending_publication_not_found";
 }
 
 export type MrpConsumerIconKind = "dock" | "tray";
@@ -72,6 +105,7 @@ export interface MrpPreloadApi {
   getInitialState: () => Promise<MrpConsumerState>;
   sendInteractionEvent: (event: MrpInteractionEvent) => Promise<MrpConsumerActionResult>;
   removeSceneFragment: (request: RemoveSceneFragmentRequest) => Promise<MrpConsumerActionResult>;
+  refreshSceneFragment: (request: RefreshSceneFragmentRequest) => Promise<RefreshSceneFragmentResult>;
   getAppearanceSettings: () => Promise<MrpConsumerAppearanceSettings>;
   chooseAppearanceIcon: (kind: MrpConsumerIconKind) => Promise<MrpConsumerAppearanceUpdateResult>;
   resetAppearanceIcons: () => Promise<MrpConsumerAppearanceUpdateResult>;

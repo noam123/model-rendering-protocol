@@ -9,6 +9,7 @@ export type MrpProducerErrorCode =
 
 export interface MrpProducerClientOptions {
   relayUrl: string;
+  publicationOutbox?: PublicationOutbox;
   apiKey?: string;
   timeoutMs?: number;
   maxAttempts?: number;
@@ -25,3 +26,4 @@ export interface HttpErrorClassification {
   message: string;
   retryable: boolean;
 }
+import type { PublicationOutbox } from "../publication-outbox.js";
