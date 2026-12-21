@@ -69,8 +69,9 @@ accepted, but normal setup does not automate those provisioning steps yet. Follo
 [GitHub Copilot Play acceptance](./2026-12-21-github-copilot-play-acceptance.md) for the
 current manual procedure.
 
-Create that controller as a local chat with `coordinate_with_creator: false`; coordinated
-children relay every polling turn to their parent and can generate repeated update sounds.
+Create that controller as a local chat with `coordinate_with_creator: false` so control-plane
+launch turns remain isolated from the setup conversation. Periodic model-mediated execution
+inspection is intentionally disabled.
 
 The local resolver supports an `os-credential://mrp/<appId>/<hostId>` reference backed by
 macOS Keychain, Windows Credential Manager, or Linux Secret Service. Current setup does not

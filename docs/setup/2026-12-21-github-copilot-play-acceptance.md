@@ -92,16 +92,17 @@ Verify that Play shows `Sending run request`, changes to `Run accepted` after th
 receipt, and that the navigation reports `Controller connected`. The interaction may remain
 pending for up to 125 seconds; accepted means launch acceptance, not automation completion.
 
-Verify two separate lifecycle axes:
+Verify the publication-driven lifecycle:
 
-1. **Execution:** the widget shows `Running`, then `Needs input`, `Completed`, `Failed`,
-   `Status unavailable`, or `Monitor timed out`. The controller inspects only the exact
-   returned execution session every ten seconds for no longer than 30 minutes. These
-   model-mediated turns may consume tool calls and AI credits. `Completed` means the session
-   became idle; `Monitor timed out` means only that observation stopped.
-2. **Publication:** the widget shows `Awaiting update` until the same fragment publishes a
-   version greater than the version captured at launch, then shows `Update received`. MRP
-   must not call ADO, Teams, or another domain source to manufacture this update.
+1. The accepted launch shows `Running`. The controller performs no periodic execution-session
+   inspection and therefore creates no recurring controller turns or update sounds.
+2. A newer matching fragment restores Play and shows `Update received`, `Update degraded`, or
+   `MRP reported error` according to the producer-published status.
+3. If no matching publication arrives within 30 minutes, Play is restored and the widget shows
+   `Update not received`. This timeout cannot identify an exact producer or transport cause
+   because the relay received no publication.
+
+MRP must not call ADO, Teams, or another domain source to manufacture an update.
 
 Do not trigger the real automation during acceptance without explicit user approval.
 
