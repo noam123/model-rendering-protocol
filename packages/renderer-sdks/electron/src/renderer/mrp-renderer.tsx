@@ -34,6 +34,7 @@ import type {
   MrpConsumerColorScheme,
   MrpRelayConnectionStatus,
 } from "../types/mrp-consumer-types.js";
+import { collectWarningBannerKeys, retainActiveWarningDismissals, warningBannerKey } from "./status-banner-utils.js";
 
 const HIDDEN_FRAGMENT_STORAGE_PREFIX = "mrp.hiddenFragments.";
 const FRAGMENT_GRID_STORAGE_PREFIX = "mrp.fragmentGrid.";
@@ -153,16 +154,20 @@ function StatusIcon({ state }: { state: SceneStatus["state"] }) {
 function OperationalStatusBanner({
   status,
   placement,
+  onDismiss,
+  dismissLabel,
 }: {
   status: SceneStatus | undefined;
   placement: "scene" | "widget";
+  onDismiss: (() => void) | undefined;
+  dismissLabel: string;
 }) {
   if (!status || status.state === "ready") {
     return null;
   }
   return (
     <section
-      className={`mrp-scene-status mrp-scene-status--${status.state} mrp-scene-status--${placement}`}
+      className={`mrp-scene-status mrp-scene-status--${status.state} mrp-scene-status--${placement}${onDismiss ? " mrp-scene-status--dismissible" : ""}`}
       role={status.state === "error" ? "alert" : "status"}
     >
       <div className="mrp-status-heading">
@@ -182,6 +187,22 @@ function OperationalStatusBanner({
         </span>
       ) : null}
       {status.detail ? <span>{status.detail}</span> : null}
+      {onDismiss ? (
+        <button
+          type="button"
+          className="mrp-status-dismiss"
+          aria-label={dismissLabel}
+          title="Dismiss this warning"
+          onClick={(event) => {
+            event.stopPropagation();
+            onDismiss();
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      ) : null}
     </section>
   );
 }
@@ -411,6 +432,7 @@ export function MrpRenderer({
   > | null>(null);
   const [showAppearanceSettings, setShowAppearanceSettings] = useState(false);
   const [appearanceError, setAppearanceError] = useState<string | null>(null);
+  const [dismissedWarningKeys, setDismissedWarningKeys] = useState<Set<string>>(() => new Set());
   const [isUpdatingAppearance, setIsUpdatingAppearance] = useState(false);
   const appearanceDialogRef = useRef<HTMLDialogElement>(null);
   const appearanceUpdatePendingRef = useRef(false);
@@ -485,6 +507,11 @@ export function MrpRenderer({
     }
     return result;
   }, [fragments]);
+
+  useEffect(() => {
+    const activeKeys = collectWarningBannerKeys(appId, scenes);
+    setDismissedWarningKeys((current) => retainActiveWarningDismissals(current, activeKeys));
+  }, [appId, scenes]);
 
   const visibleElements = useMemo(
     () => filterHiddenFragmentElements(elements, fragments ?? [], hiddenFragmentIds),
@@ -948,6 +975,23 @@ export function MrpRenderer({
     );
   }
 
+  function renderStatusBanner(
+    bannerStatus: SceneStatus | undefined,
+    elementId: string | null = null,
+    fragment?: SceneFragmentDescriptor,
+  ): JSX.Element | null {
+    const key = warningBannerKey(appId, sceneId, bannerStatus, elementId, fragment);
+    if (key && dismissedWarningKeys.has(key)) return null;
+    return (
+      <OperationalStatusBanner
+        status={bannerStatus}
+        placement={elementId === null ? "scene" : "widget"}
+        dismissLabel={`Dismiss ${fragment?.label ?? (elementId === null ? "scene" : "widget")} warning`}
+        onDismiss={key ? () => setDismissedWarningKeys((current) => new Set([...current, key])) : undefined}
+      />
+    );
+  }
+
   return (
     <main
       className={[
@@ -1021,7 +1065,7 @@ export function MrpRenderer({
             {appearanceError}
           </p>
         ) : null}
-        <OperationalStatusBanner status={status} placement="scene" />
+        {renderStatusBanner(status)}
         {hiddenFragments.length > 0 ? (
           <section className="mrp-hidden-fragments">
             <button type="button" onClick={() => setShowHiddenFragments((visible) => !visible)}>
@@ -1145,7 +1189,7 @@ export function MrpRenderer({
                       ) : null}
                       {fragmentElements.map((element) => (
                         <div className="mrp-fragment-card__element" key={element.id}>
-                          <OperationalStatusBanner status={element.status} placement="widget" />
+                          {renderStatusBanner(element.status, element.id, fragment)}
                           {renderElement(element, appId, sceneId)}
                           <DataTimestamp timestamp={element.metadata?.dataAsOf} />
                         </div>
@@ -1222,7 +1266,7 @@ export function MrpRenderer({
                       onDismiss={() => dismissInteractionError(fragment.fragmentId)}
                     />
                   ) : null}
-                  <OperationalStatusBanner status={element.status} placement="widget" />
+                  {renderStatusBanner(element.status, element.id, fragment)}
                   {renderElement(element, appId, sceneId)}
                   <DataTimestamp timestamp={element.metadata?.dataAsOf} />
                 </section>
