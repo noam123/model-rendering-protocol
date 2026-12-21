@@ -15,6 +15,7 @@ export type {
   MrpConsumerAppearanceUpdateResult,
   MrpConsumerActionResult,
   MrpConsumerIconKind,
+  MrpConsumerColorScheme,
   MrpInteractionEvent,
   MrpConsumerState,
   MrpConsumerWindowBounds,

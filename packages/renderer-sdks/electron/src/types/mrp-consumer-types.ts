@@ -87,11 +87,14 @@ export interface RefreshSceneFragmentResult extends MrpConsumerActionResult {
 }
 
 export type MrpConsumerIconKind = "dock" | "tray";
+export type MrpConsumerColorScheme = NonNullable<SceneStyle["colorScheme"]>;
 
 export interface MrpConsumerAppearanceSettings {
   enabled: boolean;
   dockIconSource: "default" | "custom";
   trayIconSource: "default" | "custom";
+  colorScheme?: MrpConsumerColorScheme;
+  loadError?: string;
 }
 
 export interface MrpConsumerAppearanceUpdateResult {
@@ -107,6 +110,7 @@ export interface MrpPreloadApi {
   removeSceneFragment: (request: RemoveSceneFragmentRequest) => Promise<MrpConsumerActionResult>;
   refreshSceneFragment: (request: RefreshSceneFragmentRequest) => Promise<RefreshSceneFragmentResult>;
   getAppearanceSettings: () => Promise<MrpConsumerAppearanceSettings>;
+  setAppearanceColorScheme: (colorScheme: MrpConsumerColorScheme) => Promise<MrpConsumerAppearanceUpdateResult>;
   chooseAppearanceIcon: (kind: MrpConsumerIconKind) => Promise<MrpConsumerAppearanceUpdateResult>;
   resetAppearanceIcons: () => Promise<MrpConsumerAppearanceUpdateResult>;
   subscribeState: (listener: (state: MrpConsumerState) => void) => () => void;

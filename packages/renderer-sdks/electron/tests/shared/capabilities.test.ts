@@ -9,5 +9,6 @@ test("advertises every primitive rendered by the Electron MRP consumer", () => {
     "kpi-summary",
     "text",
     "table",
+    "chart",
   ]);
 });

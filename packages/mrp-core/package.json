@@ -14,6 +14,10 @@
     "./interactions": {
       "import": "./dist/types/interaction-types.js",
       "types": "./dist/types/interaction-types.d.ts"
+    },
+    "./primitives": {
+      "types": "./dist/types/primitive-types.d.ts",
+      "import": "./dist/types/primitive-types.js"
     }
   },
   "scripts": {
