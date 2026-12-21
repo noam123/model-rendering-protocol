@@ -93,6 +93,12 @@ an override, scene color schemes remain authoritative. System follows the OS dyn
 Restore icon defaults does not reset color mode. Load/save failures are visible.
 See [consumer-local color mode](../../../docs/features/components/electron-sdk/2026-12-21-local-color-mode.md)
 for persistence, IPC, isolation, and validation details.
+
+Degraded operational warnings have a renderer-local close button. Identical copies of a
+fragment warning dismiss together; unrelated warnings, errors/loading states, and report
+text are preserved. Changed warnings, new fragment revisions, and recovery followed by
+recurrence appear again. Nothing is written to the relay or saved preferences. See
+[dismissible warning banners](../../../docs/features/components/electron-sdk/2026-12-21-dismissible-warning-banners.md).
 Hidden fragments and scene placements use app-and-scene-scoped renderer `localStorage`
 ([src/renderer/mrp-renderer.tsx:35](./src/renderer/mrp-renderer.tsx#L35)).
 The host must isolate Electron `userData` between profiles. The SDK itself does not
