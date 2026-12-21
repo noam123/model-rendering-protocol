@@ -17,9 +17,9 @@
   },
   "scripts": {
     "build": "tsc --project tsconfig.json",
-    "test": "npm run build && files=$(find dist -type f -name '*.test.js'); if [ -n \"$files\" ]; then node --test $files; fi",
+    "test": "npm run build && rm -rf dist-test && tsc --project tsconfig.test.json && files=$(find dist-test/tests -type f -name '*.test.js'); if [ -n \"$files\" ]; then node --test $files; fi",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

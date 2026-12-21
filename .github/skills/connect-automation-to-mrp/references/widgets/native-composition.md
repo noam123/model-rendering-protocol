@@ -109,6 +109,9 @@ KPI Summary's optional `alert` text slot with `style: "error"`. Do not send CSS,
 date rules, or executable predicates. The renderer must not infer business conditions from
 column names, labels, or cell contents.
 
+Offer None for the composition; when alerts are requested, confirm which elements or rows
+represent each condition rather than assuming every element needs one.
+
 If native composition still cannot preserve the required semantics, stop and offer either:
 
 1. a degraded supported composition; or

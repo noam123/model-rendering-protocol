@@ -2,13 +2,19 @@
 
 > Component records: [`mrp-app-manager`](./mrp-app-manager/),
 > [`mrp-app-manager-mcp-service`](./mrp-app-manager-mcp-service/),
+> [`mrp-automation-adapter`](./mrp-automation-adapter/),
+> [`mrp-credential-store`](./mrp-credential-store/),
+> [`github-copilot`](./github-copilot/),
 > [`mrp-mcp-service`](./mrp-mcp-service/), [`mrp-core`](./mrp-core/),
 > [`mrp-relay`](./mrp-relay/), [`electron-sdk`](./electron-sdk/), and
 > [`desktop-app`](./desktop-app/).
 
-**Status:** Partially implemented. Local profile storage, guided setup, stdio authoring tools,
-and MRP Desktop profile launch with profile-specific runtime isolation are available. General
-CLI administration, credential-store resolution, and profile synchronization remain deferred.
+**Status:** Partially implemented. Local profile storage, schema-version-2 parsing with
+lightweight version-1 migration, guided setup, stdio authoring tools, MRP Desktop profile
+launch with profile-specific runtime isolation, and portable local credential resolution are
+available. Schema version 2 uses the accepted multi-host shape with validated binding
+references. General CLI administration, credential provisioning, profile synchronization,
+and host-connection management remain deferred.
 
 **Owner boundary:** MRP owns the generic profile schema, local profile lifecycle, setup
 experience, and official consumer launchers. Renderer SDKs consume resolved options. Custom
@@ -21,6 +27,17 @@ A user may create multiple named MRP app profiles without creating multiple sour
 repositories. Each profile represents one configured consumer experience: its display name,
 relay and scene subscriptions, theme, window size, behavior defaults, and local appearance
 resources.
+
+Schema version 2 adds an `automation.hosts` collection and app-scoped bindings. Each host
+connection has a stable `hostId` and a discriminated host type. A binding maps
+`(appId, producerId)` to `hostId`, saved automation ID, and allowed actions. This permits one
+MRP app to combine producers from multiple hosts or multiple instances of one host.
+
+The GitHub Copilot host variant stores its current agent controller session, extension identity,
+and opaque agent controller credential reference. Its physical agent controller session may rotate while
+the logical host connection and bindings remain app-scoped. Claude, Codex, and other hosts
+define separate validated variants for their own strategies; they are not required to use a
+agent controller extension or agent controller session.
 
 The primary setup entry point is the `connect-automation-to-mrp` authoring skill. When a user
 connects an automation, the skill presents existing app profiles followed by **Create new
@@ -49,8 +66,11 @@ presents that data.
 
 ## Implemented Scope
 
-- `@mrp/app-manager` defines the version 1 manifest, validates filesystem-safe app IDs,
-  derives IDs from display names, and owns local list, inspect, create, and update operations.
+- `@mrp/app-manager` defines the version 2 manifest, reads strict version 1 manifests through
+  a lightweight in-memory migration, validates filesystem-safe app IDs, derives IDs from
+  display names, and owns local list, inspect, create, and update operations.
+- Atomically upsert automation host connections and producer bindings under the profile lock,
+  reject dangling binding host references, and preserve unrelated hosts and bindings.
 - Provide a testable interactive repository setup that delegates profile listing, validation,
   ID derivation, creation, and persistence to `@mrp/app-manager`.
 - Store each profile under `$MRP_HOME/apps/<app-id>`, with `$MRP_HOME` defaulting to
@@ -62,8 +82,12 @@ presents that data.
   profiles.
 - Configure display name, purpose, official consumer target, relay base connection,
   credential reference, scene subscriptions, theme ID, and initial window size.
-- Expose `mrp_list_apps`, `mrp_get_app`, `mrp_create_app`, and `mrp_update_app` from the
-  dedicated local stdio `@mrp/app-manager-mcp-service`.
+- Resolve strict `os-credential://mrp/<appId>/<credentialId>` references through macOS
+  Keychain, Windows Credential Manager, or Linux Secret Service without logging or persisting
+  secret material.
+- Expose app list/get/create/update plus `mrp_upsert_automation_host` and
+  `mrp_upsert_automation_binding` from the dedicated local stdio
+  `@mrp/app-manager-mcp-service`.
 - Keep `@mrp/mcp-service` publication-only in both stdio and Streamable HTTP modes so a
   remote MCP server never treats its filesystem as the user's local profile store.
 - Launch MRP Desktop with `--app-id <app-id>` or `MRP_APP_ID`, resolving the profile before
@@ -85,6 +109,8 @@ presents that data.
 - Reject symlinked profile, appearance, state, and Electron user-data directories rather than
   writing through them.
 
+The host-management operations below are accepted design, not current implemented scope.
+
 ## Explicitly Deferred Scope
 
 - Generating or maintaining a custom product repository as part of profile creation.
@@ -94,14 +120,26 @@ presents that data.
 - Storing API keys or other secrets directly in profile JSON.
 - General CLI administration beyond guided onboarding, removal, migration beyond schema
   version 1, and stale-lock recovery.
-- Resolving `credentialRef` values through an operating-system credential store; profile
-  launches currently require `MRP_API_KEY` when a credential reference is present.
+- Credential creation, rotation, deletion, and Desktop relay-credential integration; profile
+  launches still require `MRP_API_KEY` when a relay credential reference is present.
+- Host-specific provisioning, repair, rotation, runtime startup, and aggregate health
+  orchestration.
+- GitHub Copilot agent-controller-session creation and extension installation for the
+  `github-copilot-app` host variant.
+- Host-specific provisioning and repair orchestration above the implemented persistence
+  tools.
 
 ## Architecture Decisions and Safety Constraints
 
 Profiles are runtime configuration, not application source. They therefore belong in a hidden
 user configuration namespace such as `~/.mrp/apps`, not in `~/mrp/apps` and not in the MRP
 repository. A full custom product remains a separate repository that consumes a renderer SDK.
+
+The explicit `github-copilot-app` discriminator and `agentController` configuration
+distinguish this strategy from other agent runtimes. Pre-release `copilot-app`,
+`controller.sessionId`, `mrp-controller-extension`, `mrp-copilot-controller-extension`, and
+`mrp-github-copilot-controller-extension` values remain read-compatible migration aliases
+and are normalized before the app manager writes the manifest.
 
 The setup system must distinguish three flows:
 
@@ -118,6 +156,12 @@ Each profile receives a stable, filesystem-safe app ID. Profile paths must be de
 validated ID rather than arbitrary user-provided paths. Managed icon resources are copied into
 the profile namespace. Credentials are references to operating-system credential storage and
 are never serialized as plaintext profile fields.
+
+The app manifest is the trusted setup-configuration boundary for lifecycle actions. Relay
+`snapshot.json` stores producer-authored rendered state and declared interactions; it MUST
+NOT store or infer agent controller sessions, workflow IDs, action allow-lists, or controller
+credentials. An interaction is authorized only when both the producer declaration and the
+trusted app binding permit it.
 
 The authoring skill never scans or writes the namespace directly. The local app manager owns
 validation, persistence, locking, migration, and credential references, and returns sanitized
@@ -162,6 +206,41 @@ path or pass profile-specific settings paths to the SDK. Concurrently running pr
 not share mutable appearance, window, or renderer state.
 This isolation includes overview grid preferences keyed by app, scene, and fragment identity.
 
+The accepted version 2 automation section is:
+
+```json
+{
+  "schemaVersion": 2,
+  "automation": {
+    "hosts": [
+      {
+        "hostId": "copilot-primary",
+        "type": "github-copilot-app",
+        "agentController": {
+          "agentControllerSessionId": "875f7e6d-5efa-4a3f-8dcc-03af0a81518d",
+          "extensionId": "mrp-github-copilot-agent-controller",
+          "credentialRef": "os-credential://mrp/dev-cockpit/copilot-primary"
+        }
+      }
+    ],
+    "bindings": [
+      {
+        "producerId": "workflow.my-work-items-summary",
+        "hostId": "copilot-primary",
+        "automationId": "d5440903-ee5c-4554-ac57-c075bec0cdff",
+        "allowedActions": ["mrp.automation.run"]
+      }
+    ]
+  }
+}
+```
+
+The full manifest still includes the existing app identity, consumer connection, scenes,
+window, appearance, and timestamps. The automation section stores configuration only. It
+MUST NOT store WebSocket ports, process IDs, connection status, run IDs, or plaintext tokens.
+Bindings are app-scoped even when two apps reuse the same `producerId`. Every binding's
+`hostId` must reference one host entry in the same manifest.
+
 The historical overlay-only [personal task queue](../2026-11-12-personal-task-queue/) proposes a host-managed
 `state/widgets/<scene-id>/<fragment-id>/state.json` namespace for user ordering and local
 tasks. This path is not implemented yet and does not replace existing `state/electron`
@@ -176,9 +255,11 @@ outside profile management. Its candidate SQLite store does not replace `app.jso
 configuration JSON, Electron state, or local layout preferences. No global migration or
 profile-manager task database is implied.
 
-`MRP_HOME` may override the local manager root. The default is `~/.mrp`. A credential value
-must be an opaque credential-store URI such as `keychain://...`; plaintext credentials are
-rejected by the schema. Relay base URLs use `http://`, `https://`, `ws://`, or `wss://`.
+`MRP_HOME` may override the local manager root. The default is `~/.mrp`. A local credential
+value uses the portable `os-credential://mrp/<appId>/<purpose>` form; plaintext credentials
+are rejected by the schema. `@mrp/credential-store` maps that reference to macOS Keychain,
+Windows Credential Manager, or Linux Secret Service. Relay base URLs use `http://`,
+`https://`, `ws://`, or `wss://`.
 
 Launch a configured profile with:
 
@@ -218,6 +299,11 @@ Protocol and relay coverage also verifies app-scoped publication routes, explici
 in frames and receipts, app-and-scene validation, and isolation when two apps reuse the same
 scene and fragment IDs.
 
+Version 2 implementation must add migration coverage, strict controller and binding
+validation, duplicate `(appId, producerId)` rejection, opaque agent controller credential
+references, atomic session rotation, malformed binding isolation, and preservation of all
+version 1 consumer fields.
+
 Live runtime validation launched two Desktop profiles simultaneously against the local relay
 and confirmed that both processes remained active with distinct, non-symlinked
 `state/electron` directories. The real `dev-cockpit` profile also launched successfully and
@@ -226,7 +312,20 @@ created its profile-local Electron state directory.
 ## Follow-Up
 
 - Add a general administrative CLI and graphical setup surface beyond guided onboarding.
-- Resolve supported `credentialRef` schemes through operating-system credential stores.
+- Add trusted setup operations that create, rotate, and remove local credential-store entries.
+- Keep local agent-controller pairing credentials separate from cloud relay credentials.
+  Cloud-hosted strategies should prefer workload identity or mTLS and use provider secret
+  managers only when a shared secret is unavoidable.
+- Implement version 2 app manifests and migration from version 1.
+- Add app-manager operations for controller provisioning, health, repair, rotation, and
+  producer binding updates.
+- Keep generic extension installation separate from app-specific agent controller configuration:
+  code is installed once, while session, process, WebSocket, credential, and bindings are per
+  app.
+
+See also [Producer-Authoritative Interactions](../2026-11-12-producer-authoritative-interactions/)
+for the end-to-end lifecycle command and authoritative publication contract.
+
 - Add explicit schema migrations before introducing manifest version 2.
 - Keep the resolved Electron options aligned with
   [Renderer SDK and Desktop App Separation](../2026-11-12-renderer-sdk-and-desktop-app/).

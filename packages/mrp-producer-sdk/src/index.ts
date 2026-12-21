@@ -1,5 +1,7 @@
 export * from "./client.js";
+export * from "./publication-outbox.js";
 export * from "./errors/producer/mrp-producer-error.js";
+export type * from "./types/pending-publication-types.js";
 export type * from "./types/producer-types.js";
 export {
   OperationalStatusSchema,

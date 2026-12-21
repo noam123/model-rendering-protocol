@@ -14,6 +14,8 @@ automation's current report, notification, or side effect.
 `.github/skills/connect-automation-to-mrp/SKILL.md` is used by the Copilot setup or
 automation-authoring agent when a user asks to connect an existing automation to MRP.
 It guides a one-time, preservation-safe prompt update; it is not a runtime component.
+The same widget and alert-policy clarification also applies to other producer types; their
+confirmed mappings belong in producer-owned code or configuration, not a new automation.
 
 ### Initial agent setup
 
@@ -49,6 +51,7 @@ User request
   -> Copilot setup agent
   -> connect-automation-to-mrp skill
   -> select existing app or bootstrap a new app profile
+  -> when lifecycle actions are enabled, provision or reuse the app controller
   -> resolve the app's target scene and capabilities
   -> clarify and confirm integration design, every target, and field mapping
   -> verified automation prompt update
@@ -115,6 +118,34 @@ also register the local app-manager MCP service. Individual workflows publish th
 typed publication tool without embedding endpoints, API keys, or connector setup instructions
 in their prompts.
 
+Lifecycle interaction setup adds a separate host-strategy control plane. `app.json` version 2
+stores multiple host connections and app-scoped automation bindings that reference a
+`hostId`. One MRP app may therefore combine producers from GitHub Copilot, Claude, Codex, or
+multiple instances of the same host.
+
+For GitHub Copilot App, setup installs one request-driven agent controller extension package and
+creates or repairs one local non-coordinating chat per configured Copilot host connection. The
+extension opens an authenticated loopback WebSocket to the embedded automation adapter and
+attaches to its exact agent controller session through SDK JSON-RPC over stdio. This is the Copilot
+strategy only. Every other automation host requires its own strategy using that host's
+supported lifecycle API or bridge and may not need an extension or agent controller session. The
+Copilot extension path is planned and is not installed by the current `npm run setup`
+implementation.
+
+The accepted setup flow creates 32 cryptographically random bytes per `(appId, hostId)`,
+encodes them as 43-character unpadded base64url, and stores the result through the portable
+`os-credential://mrp/<appId>/<hostId>` reference. Secret creation is not implemented yet.
+The read-only `@mrp/credential-store` resolver uses macOS Keychain, Windows Credential
+Manager, or Linux Secret Service according to the current platform. The reference may be
+passed to the attach tool, but the resolved secret must never enter a prompt, tool argument,
+URL, log, receipt, or profile.
+
+When the relay is cloud-hosted but Copilot is local, the adapter/agent-controller WebSocket
+remains local loopback. The adapter establishes a second outbound TLS-authenticated
+connection to the cloud relay with a separate credential or identity. Fully cloud-hosted
+strategies should prefer workload identity or mTLS instead of reusing the local pairing
+secret.
+
 For a local GitHub Copilot CLI/App checkout, run from the repository root:
 
 ```bash
@@ -169,7 +200,8 @@ the built CLIs through Node so transpiled file or npm shim execute permissions c
 process creation.
 
 The local profile MCP service is `@mrp/app-manager-mcp-service`. It advertises
-`mrp_list_apps`, `mrp_get_app`, `mrp_create_app`, and `mrp_update_app` over stdio only,
+`mrp_list_apps`, `mrp_get_app`, `mrp_create_app`, `mrp_update_app`,
+`mrp_upsert_automation_host`, and `mrp_upsert_automation_binding` over stdio only,
 delegates profile operations to `@mrp/app-manager`, and accepts:
 
 - command: `mrp-app-manager-mcp-service`;
@@ -250,6 +282,34 @@ The MRP addition must:
 - report sanitized, actionable operational status when publication or a source fails;
 - retain last-known fragment data on status-only failures; and
 - include an explicit MRP delivery result in the automation's normal output.
+
+## Managed Future-Run Behavior Setup
+
+The authoring skill records the user's persistent-control choice now. Fragment Play is
+implemented in the core, relay runtime, and Electron SDK, while packaged host configuration
+and app-driven proposal/apply controls remain capability-gated. Setup for an automation that emits
+meaningfully ordered data:
+
+1. ask, **“Should changes made in the MRP app update this automation's saved behavior for
+   future runs?”**;
+2. explain that a change such as Priority to Target Date proposes an exact saved-prompt
+   update that requires review and approval;
+3. enumerate allowed sort fields, initial sort field, and direction;
+4. add a versioned `[MRP_MANAGED_CONFIG_V1]` block during the reviewed, preservation-safe
+   prompt update when the user opts in.
+
+Selecting current-view-only behavior creates no producer action or prompt change. Existing
+automations without the managed block use a one-time host-authoring proposal; after approval,
+later managed changes deterministically patch only the block. The automation prompt must be
+updated only through exact reviewed changes.
+
+The managed block does not itself make the current UI interactive. A fragment may advertise
+`mrp.automation.run` only when its producer has a configured adapter binding to a supported
+host lifecycle client; the Electron consumer will then render Play. Typed actions such as
+`workflow.<producer>.set-sort` remain deferred until proposal/apply capabilities are
+implemented and negotiated. The UI must not show persistent-setting controls or claim that an
+app change updated the prompt before that flow exists. See
+[Automation Adapter and Managed Configuration](../architecture/2026-12-16-automation-adapter-and-managed-configuration.md).
 
 ## Planned Artifact-Based Task Integration
 
@@ -350,28 +410,44 @@ composition; the producer never publishes an unsupported primitive.
 2. Resolve the selected app's scene and consumer capabilities. Run app-settings bootstrap
    questions only when creating a new profile; always resolve this integration's presentation
    decisions through Required Design Clarification, reusing explicit answers.
-3. Verify that a fresh representative automation-runtime session discovers
+3. If the integration enables `mrp.automation.run` or another adapter-routed lifecycle
+   action, use trusted app-manager and host-strategy capabilities to:
+   - migrate or create the profile as schema version 2;
+   - provision or select the host-specific connection;
+   - for GitHub Copilot App only, install or verify the request-driven agent controller extension,
+     create or repair a local chat with `coordinate_with_creator: false`, verify its reported
+     session ID, and verify the authenticated adapter WebSocket health check;
+   - when rotating a GitHub Copilot controller, persist and authenticate the replacement before
+     archiving the previous controller session;
+   - persist the validated connection with `mrp_upsert_automation_host`; and
+   - persist a binding keyed by `(appId, producerId)` with
+     `mrp_upsert_automation_binding`, the selected `hostId`, saved automation ID, and explicit
+     action allow-list.
+     If those capabilities are unavailable, report lifecycle control as deferred and continue
+     publication-only integration. Do not write profile files or extension directories
+     directly.
+4. Verify that a fresh representative automation-runtime session discovers
    `mrp_upsert_scene_fragment`. Do not infer discovery from a settings entry alone.
-4. Retrieve the complete workflow definition and save the original prompt verbatim.
-5. Record a cryptographic hash of the original prompt and capture all workflow
+5. Retrieve the complete workflow definition and save the original prompt verbatim.
+6. Record a cryptographic hash of the original prompt and capture all workflow
    configuration fields.
-6. Identify already-collected data that can populate the requested design. Offer separate
+7. Identify already-collected data that can populate the requested design. Offer separate
    scenes when an overview and a distinct detailed surface fit; do not require that design.
-7. Match the requested hierarchy to supported grounded descriptors, falling back to a native
+8. Match the requested hierarchy to supported grounded descriptors, falling back to a native
    composition only when needed. Resolve missing design decisions, then show and confirm the
    complete plan, every target shell, and exact role-to-source-field mapping before any
    publication-prompt edit, scene-subscription change, or preview publication.
-8. Choose stable identifiers:
+9. Choose stable identifiers:
    - `appId`: the selected consumer app namespace;
    - `sceneId`: the scene within that app;
    - `producerId`: the workflow or automation identity;
    - `fragmentId`: a short domain-neutral fragment key;
    - element IDs: `<fragmentId>.<elementName>`.
-9. Reuse the target scene's existing label, layout, and style configuration.
-   Do not let individual producers independently redefine the scene shell.
-10. Append an explicitly delimited MRP section after the original prompt. Never rewrite,
+10. Reuse the target scene's existing label, layout, and style configuration.
+    Do not let individual producers independently redefine the scene shell.
+11. Append an explicitly delimited MRP section after the original prompt. Never rewrite,
     summarize, or reorder the original instructions.
-11. State in the appended section that:
+12. State in the appended section that:
 
 - existing behavior remains primary;
 - MRP uses already-collected data;
@@ -382,17 +458,17 @@ composition; the producer never publishes an unsupported primitive.
 - source failures publish fragment-scoped operational status with concise recovery
   guidance.
 
-12. Update only the workflow prompt unless another field was explicitly requested.
-13. Retrieve the workflow again and verify:
+13. Update only the workflow prompt unless another field was explicitly requested.
+14. Retrieve the workflow again and verify:
 
 - the prefix before the MRP delimiter is byte-for-byte identical and has the same
   hash;
 - schedule, enabled state, model, mode, and workspace settings are unchanged; and
 - the appended identifiers, scene configuration, primitive, and confirmed mapping are correct.
 
-14. After design confirmation, test broker ingestion and consumer delivery independently of
+15. After design confirmation, test broker ingestion and consumer delivery independently of
     the real workflow.
-15. Trigger the workflow only with explicit approval. Confirm its original result is
+16. Trigger the workflow only with explicit approval. Confirm its original result is
     unchanged and MRP appears only as an additional delivery result.
 
 ## Fragment Shape
@@ -495,9 +571,21 @@ hide remains reversible and independent of canonical relay state. See
 - Success publishes elements; failure publishes scoped status.
 - MRP delivery failure is visible but fail-soft.
 - Local broker ingestion and connected-consumer delivery are verified.
+- For lifecycle-enabled integrations, app-profile version 2 contains the expected controller
+  and `(appId, producerId)` binding, extension/session identity and WebSocket health are
+  verified, and no plaintext credential or transient runtime field is persisted.
 - Real workflow execution is not triggered without approval.
 
 ## Gaps
+
+### Copilot Controller Packaging
+
+The agent-controller-session spike proved that an extension can attach to the same visible Copilot
+App session, send a programmatic turn, discover native `run_workflow`, and launch a real saved
+workflow. The temporary proof bridge was removed. Current setup does not yet install the
+production extension, migrate `app.json` to version 2, pair the authenticated WebSocket, or
+load app-scoped bindings into the packaged relay. Until those pieces exist, the integration
+skill must treat Play as publication UI only unless an injected test strategy is being used.
 
 ### Scheduled Runner Reachability
 

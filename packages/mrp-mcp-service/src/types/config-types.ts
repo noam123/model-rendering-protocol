@@ -6,6 +6,7 @@ export interface MrpServiceEnvironment {
   MRP_MCP_PORT?: string;
   MRP_MCP_HOST?: string;
   MRP_MCP_API_KEYS?: string;
+  MRP_HOME?: string;
 }
 
 export interface MrpServiceTransportOptions {

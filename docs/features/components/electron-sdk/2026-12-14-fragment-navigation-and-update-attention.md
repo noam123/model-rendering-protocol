@@ -23,6 +23,11 @@ Standard widgets place the new-update dot and management buttons in a normal-flo
 toolbar above their content. Overview cards keep their title, update dot, and actions in
 the card header. Neither presentation overlays these controls on table headings or widget
 text; long card titles truncate while actions and the update dot retain their own space.
+The management action opens the existing Hide/Remove dialog. It is not a Refresh button and
+does not start the producer automation. The producer Play control is a separate
+`mrp.automation.run` interaction implemented by
+[Producer-authoritative interactions](../../cross-component/2026-11-12-producer-authoritative-interactions/);
+it appears independently when the fragment declares that action.
 
 The master navigation and detail pane share one density-dependent page inset. Sidebar
 sticky positioning and viewport height use that same inset, keeping their top edges aligned
@@ -72,6 +77,8 @@ detection, first-observation behavior, scene producer collection, and clickable 
 markup. Build, typecheck, and Electron SDK tests validate the renderer integration.
 Regression coverage verifies that owned-table management actions precede the table in a
 dedicated toolbar and that unowned widgets do not acquire an empty toolbar.
+It also verifies that widgets do not render a Refresh button and that Play appears only for
+fragments declaring `mrp.automation.run`.
 An isolated browser fixture importing this checkout's renderer verifies non-overlapping
 controls, truncated long titles, bounded scrolling, and management-dialog activation at
 360, 720, and 1400 pixels. All three densities have matching navigation/detail top edges,
@@ -88,3 +95,6 @@ behavior for embedded links, management controls, drag handles, and ambiguous pr
   [Simplified multi-scene protocol](../../cross-component/2026-11-30-simplified-multi-scene-protocol/).
 - Keep overview card behavior aligned with
   [Consumer-local dashboard layout](../../cross-component/2026-11-12-consumer-local-dashboard-layout/).
+- Keep Play isolated to the fragment-level `mrp.automation.run` contract in
+  [Producer-authoritative interactions](../../cross-component/2026-11-12-producer-authoritative-interactions/),
+  not by restoring the removed Refresh control.

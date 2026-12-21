@@ -6,12 +6,17 @@ import { delay, deriveAppId, isNodeError, toAppProfileSummary } from "./app-prof
 import {
   APP_PROFILE_SCHEMA_VERSION,
   AppIdSchema,
+  AppProfileManifestSchema,
   AppProfileSchema,
   CreateAppProfileInputSchema,
+  UpsertAutomationBindingInputSchema,
+  UpsertAutomationHostInputSchema,
   UpdateAppProfileInputSchema,
   type AppProfile,
   type AppProfileListEntry,
   type CreateAppProfileInput,
+  type UpsertAutomationBindingInput,
+  type UpsertAutomationHostInput,
   type UpdateAppProfileInput,
 } from "./types/profile-types.js";
 import type { AppProfileManagerOptions, ResolvedAppProfile } from "./types/app-profile-manager-types.js";
@@ -78,7 +83,7 @@ export class AppProfileManager {
         throw new AppManagerError(`App profile '${appId}' has an invalid manifest`, "invalid_manifest");
       }
       const rawManifest: unknown = JSON.parse(await readFile(manifestPath, "utf8"));
-      const parsed = AppProfileSchema.safeParse(rawManifest);
+      const parsed = AppProfileManifestSchema.safeParse(rawManifest);
       if (!parsed.success || parsed.data.appId !== appId) {
         throw new AppManagerError(`App profile '${appId}' has an invalid manifest`, "invalid_manifest");
       }
@@ -224,6 +229,88 @@ export class AppProfileManager {
       });
       if (!updated.success) {
         throw new AppManagerError("App profile update is invalid", "invalid_profile");
+      }
+      await this.writeManifest(appDirectory, updated.data);
+      return updated.data;
+    });
+  }
+
+  /** Creates or replaces one host connection while preserving all bindings. */
+  public async upsertAutomationHost(input: UpsertAutomationHostInput): Promise<AppProfile> {
+    const parsed = UpsertAutomationHostInputSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new AppManagerError("Automation host input is invalid", "invalid_profile");
+    }
+
+    const appDirectory = this.appDirectory(parsed.data.appId);
+    return this.withProfileLock(appDirectory, parsed.data.appId, async () => {
+      const current = await this.getAppProfile(parsed.data.appId);
+      const currentHosts = current.automation?.hosts ?? [];
+      const existingIndex = currentHosts.findIndex((host) => host.hostId === parsed.data.host.hostId);
+      const existingHost = existingIndex >= 0 ? currentHosts[existingIndex] : undefined;
+
+      if (existingHost && existingHost.type !== parsed.data.host.type) {
+        throw new AppManagerError(
+          `Automation host '${parsed.data.host.hostId}' cannot change type`,
+          "automation_host_type_mismatch",
+        );
+      }
+
+      const hosts =
+        existingIndex >= 0
+          ? currentHosts.map((host, index) => (index === existingIndex ? parsed.data.host : host))
+          : [...currentHosts, parsed.data.host];
+      const updated = AppProfileSchema.safeParse({
+        ...current,
+        automation: {
+          hosts,
+          bindings: current.automation?.bindings ?? [],
+        },
+        updatedAt: this.now().toISOString(),
+      });
+      if (!updated.success) {
+        throw new AppManagerError("Automation host update is invalid", "invalid_profile");
+      }
+      await this.writeManifest(appDirectory, updated.data);
+      return updated.data;
+    });
+  }
+
+  /** Creates or replaces one producer binding while preserving all host connections. */
+  public async upsertAutomationBinding(input: UpsertAutomationBindingInput): Promise<AppProfile> {
+    const parsed = UpsertAutomationBindingInputSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new AppManagerError("Automation binding input is invalid", "invalid_profile");
+    }
+
+    const appDirectory = this.appDirectory(parsed.data.appId);
+    return this.withProfileLock(appDirectory, parsed.data.appId, async () => {
+      const current = await this.getAppProfile(parsed.data.appId);
+      if (!current.automation?.hosts.some((host) => host.hostId === parsed.data.binding.hostId)) {
+        throw new AppManagerError(
+          `Automation host '${parsed.data.binding.hostId}' is not configured`,
+          "automation_host_not_configured",
+        );
+      }
+
+      const currentBindings = current.automation.bindings;
+      const existingIndex = currentBindings.findIndex(
+        (binding) => binding.producerId === parsed.data.binding.producerId,
+      );
+      const bindings =
+        existingIndex >= 0
+          ? currentBindings.map((binding, index) => (index === existingIndex ? parsed.data.binding : binding))
+          : [...currentBindings, parsed.data.binding];
+      const updated = AppProfileSchema.safeParse({
+        ...current,
+        automation: {
+          hosts: current.automation.hosts,
+          bindings,
+        },
+        updatedAt: this.now().toISOString(),
+      });
+      if (!updated.success) {
+        throw new AppManagerError("Automation binding update is invalid", "invalid_profile");
       }
       await this.writeManifest(appDirectory, updated.data);
       return updated.data;

@@ -31,6 +31,9 @@ export const ACTION_SELECT = "mrp.select" as const;
 /** Generic button/link invocation. Payload: { label: string } */
 export const ACTION_INVOKE = "mrp.invoke" as const;
 
+/** Start the owning producer's existing saved automation. */
+export const ACTION_AUTOMATION_RUN = "mrp.automation.run" as const;
+
 // ────────────────────────────────────────────────────────────
 // Supported interaction types (for capabilities declaration)
 // ────────────────────────────────────────────────────────────
@@ -63,4 +66,14 @@ export interface InvokePayload {
   value?: string;
 }
 
-export type WellKnownInteractionPayload = ReorderPayload | AckPayload | NavigatePayload | SelectPayload | InvokePayload;
+export interface AutomationRunPayload {
+  reason?: "manual";
+}
+
+export type WellKnownInteractionPayload =
+  | ReorderPayload
+  | AckPayload
+  | NavigatePayload
+  | SelectPayload
+  | InvokePayload
+  | AutomationRunPayload;

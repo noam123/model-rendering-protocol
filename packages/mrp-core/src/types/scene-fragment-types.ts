@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { SceneLayoutSchema, SceneStyleSchema, type SceneLayout, type SceneStyle } from "./message-types.js";
-import { SceneElementSchema, type SceneElement } from "./primitive-types.js";
+import {
+  InteractionDescriptorSchema,
+  SceneElementSchema,
+  type InteractionDescriptor,
+  type SceneElement,
+} from "./primitive-types.js";
 import { OperationalStatusSchema, type OperationalStatus } from "./status-types.js";
 
 /** Authoritative shell shared by all fragments in a composite scene. */
@@ -17,6 +22,7 @@ export interface SceneFragmentUpdate {
   fragmentId: string;
   producerId: string;
   label: string;
+  interactions?: InteractionDescriptor[];
   dataAsOf?: string;
   elements?: SceneElement[];
   status?: OperationalStatus;
@@ -41,6 +47,7 @@ export interface SceneFragmentDescriptor {
   producerId: string;
   label: string;
   elementIds: string[];
+  interactions?: InteractionDescriptor[];
   version: number;
   lastPublishedAt: string;
   lastSuccessfulAt?: string;
@@ -83,6 +90,7 @@ export const UpsertSceneFragmentInputSchema = z
         fragmentId: z.string().min(1),
         producerId: z.string().min(1),
         label: z.string().min(1),
+        interactions: z.array(InteractionDescriptorSchema).optional(),
         dataAsOf: z.string().datetime().optional(),
         elements: z.array(SceneElementSchema).optional(),
         status: OperationalStatusSchema.optional(),

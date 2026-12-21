@@ -85,7 +85,15 @@ primary.value <- count(state in Active, In Progress)
 primary.label <- "Active"
 subtitle.content <- count(state == New) + " new work items"
 description.content <- "Sprint: " + sprintStart + " - " + sprintEnd
+alert.content <- overdueCount + " items passed their due date" when overdueCount > 0
+alert.style <- "error" when overdueCount > 0
 ```
+
+The alert is illustrative and requires a confirmed policy and sufficient already-collected
+data. Follow that policy for cleared or unavailable data; do not infer a healthy count or
+add an alert when the user chose None. Keep source fields, state mappings, timing rules, and
+calculations in the producer's prompt or configuration, not this reusable descriptor.
+Include meaningful text so emphasis does not rely on color alone.
 
 Do not add a source call to populate a role. Use `Unavailable` for an approved optional string
 role when the already-collected value is absent.

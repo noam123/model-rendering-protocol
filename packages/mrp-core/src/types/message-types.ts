@@ -205,19 +205,50 @@ export interface InteractionEventMessage {
   eventId: string;
   appId: string;
   sceneId: string;
-  elementId: string;
+  fragmentId?: string | undefined;
+  elementId?: string | undefined;
   action: string;
   baseSequence: number;
   payload: Record<string, unknown>;
   timestamp: string;
 }
 
+export const InteractionEventMessageSchema = z
+  .object({
+    messageType: z.literal("interaction_event"),
+    eventId: z.string().min(1),
+    appId: z.string().min(1),
+    sceneId: z.string().min(1),
+    fragmentId: z.string().min(1).optional(),
+    elementId: z.string().min(1).optional(),
+    action: z.string().min(1),
+    baseSequence: z.number().int().nonnegative(),
+    payload: z.record(z.string(), z.unknown()),
+    timestamp: z.string().datetime(),
+  })
+  .strict()
+  .superRefine((message, context) => {
+    if ((message.fragmentId ? 1 : 0) + (message.elementId ? 1 : 0) !== 1) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["fragmentId"],
+        message: "interaction_event must target exactly one fragmentId or elementId",
+      });
+    }
+  });
+
 // ────────────────────────────────────────────────────────────
 // Event Result (Producer → Consumer)
 // ────────────────────────────────────────────────────────────
 
 export type InteractionErrorCode =
-  "unsupported_interaction" | "invalid_action_payload" | "stale_base_seq" | "action_conflict" | "unauthorized_action";
+  | "unsupported_interaction"
+  | "invalid_action_payload"
+  | "stale_base_seq"
+  | "action_conflict"
+  | "unauthorized_action"
+  | "unknown_target"
+  | "producer_unavailable";
 
 export interface EventResultMessage {
   messageType: "event_result";
@@ -225,8 +256,80 @@ export interface EventResultMessage {
   status: "accepted" | "rejected";
   reasonCode?: InteractionErrorCode;
   detail?: string;
+  automationRun?: {
+    producerId: string;
+    runId: string;
+    executionSessionId: string;
+    targetVersion: number;
+  };
 }
 
+export const EventResultMessageSchema = z
+  .object({
+    messageType: z.literal("event_result"),
+    eventId: z.string().min(1),
+    status: z.enum(["accepted", "rejected"]),
+    reasonCode: z
+      .enum([
+        "unsupported_interaction",
+        "invalid_action_payload",
+        "stale_base_seq",
+        "action_conflict",
+        "unauthorized_action",
+        "unknown_target",
+        "producer_unavailable",
+      ])
+      .optional(),
+    detail: z.string().min(1).optional(),
+    automationRun: z
+      .object({
+        producerId: z.string().min(1).max(256),
+        runId: z.string().min(1).max(256),
+        executionSessionId: z.string().min(1).max(256),
+        targetVersion: z.number().int().nonnegative(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+export type AutomationRunExecutionStatus =
+  | "running"
+  | "needs_input"
+  | "completed"
+  | "failed"
+  | "unknown"
+  | "timed_out";
+
+export interface AutomationRunStatusMessage {
+  messageType: "automation_run_status";
+  eventId: string;
+  appId: string;
+  sceneId: string;
+  fragmentId: string;
+  producerId: string;
+  runId: string;
+  executionSessionId: string;
+  targetVersion: number;
+  executionStatus: AutomationRunExecutionStatus;
+  observedAt: string;
+}
+
+export const AutomationRunStatusMessageSchema = z
+  .object({
+    messageType: z.literal("automation_run_status"),
+    eventId: z.string().min(1).max(128),
+    appId: z.string().min(1),
+    sceneId: z.string().min(1),
+    fragmentId: z.string().min(1),
+    producerId: z.string().min(1).max(256),
+    runId: z.string().min(1).max(256),
+    executionSessionId: z.string().min(1).max(256),
+    targetVersion: z.number().int().nonnegative(),
+    executionStatus: z.enum(["running", "needs_input", "completed", "failed", "unknown", "timed_out"]),
+    observedAt: z.string().datetime(),
+  })
+  .strict();
 // ────────────────────────────────────────────────────────────
 // Error (Consumer → Producer)
 // ────────────────────────────────────────────────────────────
@@ -307,7 +410,13 @@ export interface NotificationMessage {
 // Union of all protocol messages
 // ────────────────────────────────────────────────────────────
 
-export type ProducerMessage = Frame | AckMessage | EventResultMessage | ExtensionOfferMessage | NotificationMessage;
+export type ProducerMessage =
+  | Frame
+  | AckMessage
+  | EventResultMessage
+  | AutomationRunStatusMessage
+  | ExtensionOfferMessage
+  | NotificationMessage;
 
 export type ConsumerMessage =
   CapabilitiesMessage | InteractionEventMessage | ErrorMessage | RequestKeyframeMessage | ExtensionResponseMessage;

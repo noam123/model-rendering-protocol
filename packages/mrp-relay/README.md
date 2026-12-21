@@ -111,13 +111,27 @@ npm run typecheck --workspace @mrp/relay
 
 Tests cover publication, producer-identity credential binding, app isolation, one-socket
 multi-scene delivery, WebSocket authentication, administrator separation, atomic failure,
-and restart recovery
-([src/server.auth.test.ts:117](./src/server.auth.test.ts#L117)).
+restart recovery, Play interaction routing, adapter rejection, correlated results, and later
+authoritative publication
+([tests/server.auth.test.ts:117](./tests/server.auth.test.ts#L117),
+[tests/server.interaction.test.ts](./tests/server.interaction.test.ts)).
 
 The packaged CLI persists latest canonical state by default. Programmatic runtimes require an
 explicit store, preventing accidental fallback to ephemeral state. Corrupt durable state fails startup explicitly.
 WebSocket handling tracks independent scene sequences and supports scene-specific keyframe
-recovery, but producer interaction routing remains incomplete.
+recovery. Fragment-level `mrp.automation.run` routing is implemented for injected adapter
+bindings and strategies. The packaged CLI discovers every valid app-profile version 2,
+resolves each configured pairing credential, starts one production Copilot controller server
+per host on a stable app-and-host path under the relay listener, and composes app-scoped
+bindings and host-instance strategies. An attached controller reconnects after relay restart
+without another session turn. Startup failures are isolated per app; successful runtimes
+remain available and core relay service still starts.
+`GET /v1/apps/<appId>/automation-hosts` exposes only sanitized host ID, bounded connection
+state, and optional authentication time for authenticated app consumers.
+The emitted bootstrap summary contains only non-secret attachment values.
+The [2026-12-21 live acceptance](../../docs/setup/2026-12-21-github-copilot-play-acceptance.md)
+verified this packaged path through real extension activation, saved-automation launch, and
+later authoritative publication.
 
 ## Related Documentation
 

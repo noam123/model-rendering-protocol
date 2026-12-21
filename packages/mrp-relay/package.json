@@ -14,13 +14,17 @@
   },
   "scripts": {
     "build": "tsc --project tsconfig.json",
-    "test": "npm run build && files=$(find dist -type f -name '*.test.js'); if [ -n \"$files\" ]; then node --test $files; fi",
+    "test": "npm run build && rm -rf dist-test && tsc --project tsconfig.test.json && files=$(find dist-test/tests -type f -name '*.test.js'); if [ -n \"$files\" ]; then node --test $files; fi",
     "start": "node --env-file=.env dist/main.js",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
+    "@mrp/app-manager": "*",
+    "@mrp/automation-adapter": "*",
     "@mrp/core": "*",
+    "@mrp/credential-store": "*",
+    "@mrp/producer-sdk": "*",
     "ws": "^8.23.1",
     "zod": "^4.6.7"
   },

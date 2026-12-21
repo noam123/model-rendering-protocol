@@ -20,7 +20,8 @@ A component-owned feature has one durable record under `components/<component-na
 A cross-component feature has a global `README.md` for shared behavior and one component
 README for each implementation owner. Component names match workspace directories without
 the package scope, such as `mrp-core`, `mrp-relay`, `mrp-mcp-service`,
-`mrp-app-manager-mcp-service`, `electron-sdk`, and `desktop-app`.
+`mrp-app-manager-mcp-service`, `github-copilot`, `electron-sdk`, and
+`desktop-app`.
 
 Date prefixes use the document's creation date in `YYYY-MM-DD` format and remain stable
 when content changes. Cross-component features date the shared feature directory, keeping
@@ -28,21 +29,22 @@ global and component `README.md` entry points unchanged.
 
 ## Cross-Component Features
 
-| Feature                                                                                                  | Participating components                                                                                                    |
-| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| [Consumer app profiles and guided setup](./cross-component/2026-11-12-consumer-app-profiles/)            | `mrp-app-manager`, `mrp-app-manager-mcp-service`, `mrp-mcp-service`, `mrp-core`, `mrp-relay`, `electron-sdk`, `desktop-app` |
-| [Consumer-local dashboard layout](./cross-component/2026-11-12-consumer-local-dashboard-layout/)         | `electron-sdk`, `desktop-app`                                                                                               |
-| [Fragment lifecycle grace policy](./cross-component/2026-11-12-grace-policy/)                            | `mrp-core`, `mrp-relay`                                                                                                     |
-| [Local automation MCP flow](./cross-component/2026-11-12-local-automation-mcp-flow/)                     | `mrp-mcp-service`, `mrp-producer-sdk`, `mrp-relay`, `electron-sdk`, `mrp-app-manager-mcp-service`                           |
-| [KPI summary widget](./cross-component/2026-11-12-kpi-summary-widget/)                                   | `mrp-core`, `electron-sdk`                                                                                                  |
-| [Metric group widget](./cross-component/2026-11-12-metric-group-widget/)                                 | `mrp-core`, `electron-sdk`                                                                                                  |
-| [Line charts and table row details](./cross-component/2026-12-21-line-charts-and-table-details/)         | `mrp-core`, `electron-sdk`                                                                                                  |
-| [Minimal fragment lifecycle slice](./cross-component/2026-11-12-minimal-lifecycle-slice/)                | `mrp-core`, `mrp-relay`, `electron-sdk`, `desktop-app`                                                                      |
-| [Personal task queue (historical overlay baseline)](./cross-component/2026-11-12-personal-task-queue/)   | `electron-sdk`, `desktop-app`; baseline external source/orchestrator automations, not current scheduler ownership           |
-| [Producer-authoritative interactions](./cross-component/2026-11-12-producer-authoritative-interactions/) | `mrp-core`, `mrp-relay`, `mrp-producer-sdk`, `electron-sdk`                                                                 |
-| [Renderer SDK and Desktop app separation](./cross-component/2026-11-12-renderer-sdk-and-desktop-app/)    | `electron-sdk`, `desktop-app`                                                                                               |
-| [Semantic alert emphasis](./cross-component/2026-12-16-semantic-alert-emphasis/)                         | `mrp-core`, `electron-sdk`                                                                                                  |
-| [Simplified multi-scene protocol](./cross-component/2026-11-30-simplified-multi-scene-protocol/)         | `mrp-core`, `mrp-relay`, `mrp-producer-sdk`, `mrp-mcp-service`, `electron-sdk`, `desktop-app`                               |
+| Feature                                                                                                  | Participating components                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Consumer app profiles and guided setup](./cross-component/2026-11-12-consumer-app-profiles/)            | `mrp-app-manager`, `mrp-app-manager-mcp-service`, `mrp-automation-adapter`, `mrp-credential-store`, `github-copilot`, `mrp-mcp-service`, `mrp-core`, `mrp-relay`, `electron-sdk`, `desktop-app` |
+| [Consumer-local dashboard layout](./cross-component/2026-11-12-consumer-local-dashboard-layout/)         | `electron-sdk`, `desktop-app`                                                                                                                                                                   |
+| [Durable pending fragment refresh](./cross-component/2026-12-16-durable-pending-fragment-refresh/)       | `mrp-mcp-service`, `mrp-producer-sdk`, `mrp-relay`, `electron-sdk`                                                                                                                              |
+| [Fragment lifecycle grace policy](./cross-component/2026-11-12-grace-policy/)                            | `mrp-core`, `mrp-relay`                                                                                                                                                                         |
+| [Local automation MCP flow](./cross-component/2026-11-12-local-automation-mcp-flow/)                     | `mrp-mcp-service`, `mrp-producer-sdk`, `mrp-relay`, `electron-sdk`, `mrp-app-manager-mcp-service`                                                                                               |
+| [KPI summary widget](./cross-component/2026-11-12-kpi-summary-widget/)                                   | `mrp-core`, `electron-sdk`                                                                                                                                                                      |
+| [Line charts and table row details](./cross-component/2026-12-21-line-charts-and-table-details/)         | `mrp-core`, `electron-sdk`                                                                                                                                                                      |
+| [Metric group widget](./cross-component/2026-11-12-metric-group-widget/)                                 | `mrp-core`, `electron-sdk`                                                                                                                                                                      |
+| [Minimal fragment lifecycle slice](./cross-component/2026-11-12-minimal-lifecycle-slice/)                | `mrp-core`, `mrp-relay`, `electron-sdk`, `desktop-app`                                                                                                                                          |
+| [Personal task queue (historical overlay baseline)](./cross-component/2026-11-12-personal-task-queue/)   | `electron-sdk`, `desktop-app`; baseline external source/orchestrator automations, not current scheduler ownership                                                                               |
+| [Producer-authoritative interactions](./cross-component/2026-11-12-producer-authoritative-interactions/) | `mrp-core`, `mrp-automation-adapter`, `github-copilot`, `mrp-relay`, `mrp-producer-sdk`, `electron-sdk`                                                                                         |
+| [Renderer SDK and Desktop app separation](./cross-component/2026-11-12-renderer-sdk-and-desktop-app/)    | `electron-sdk`, `desktop-app`                                                                                                                                                                   |
+| [Semantic alert emphasis](./cross-component/2026-12-16-semantic-alert-emphasis/)                         | `mrp-core`, `electron-sdk`                                                                                                                                                                      |
+| [Simplified multi-scene protocol](./cross-component/2026-11-30-simplified-multi-scene-protocol/)         | `mrp-core`, `mrp-relay`, `mrp-producer-sdk`, `mrp-mcp-service`, `electron-sdk`, `desktop-app`                                                                                                   |
 
 Related cross-feature proposal:
 [Attention Scheduler](../architecture/2026-11-23-attention-context-scheduler.md) (working name)

@@ -8,6 +8,8 @@ import {
   requirePositiveInteger,
 } from "./client-utils.js";
 import { MrpProducerError } from "./errors/producer/mrp-producer-error.js";
+import type { PublicationOutbox } from "./publication-outbox.js";
+import type { PendingPublication } from "./types/pending-publication-types.js";
 import type { MrpProducerClientOptions } from "./types/producer-types.js";
 
 /** Publishes validated, already-collected producer state to an MRP relay. */
@@ -18,6 +20,7 @@ export class MrpProducerClient {
   private readonly maxAttempts: number;
   private readonly retryDelayMs: number;
   private readonly fetchImplementation: typeof fetch;
+  private readonly publicationOutbox: PublicationOutbox | undefined;
 
   constructor(options: MrpProducerClientOptions) {
     const relayUrl = new URL(options.relayUrl);
@@ -30,16 +33,20 @@ export class MrpProducerClient {
     this.maxAttempts = requirePositiveInteger(options.maxAttempts ?? 3, "maxAttempts");
     this.retryDelayMs = Math.max(0, options.retryDelayMs ?? 250);
     this.fetchImplementation = options.fetch ?? globalThis.fetch;
+    this.publicationOutbox = options.publicationOutbox;
   }
 
   /** Publishes one validated scene fragment with bounded retry behavior. */
   public async upsertSceneFragment(rawInput: UpsertSceneFragmentInput): Promise<SceneFragmentDeliveryReceipt> {
     const input = UpsertSceneFragmentInputSchema.parse(rawInput) as UpsertSceneFragmentInput;
+    const pendingPublication = await this.publicationOutbox?.retainLatest(input);
     let lastError: MrpProducerError | undefined;
 
     for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
       try {
-        return await this.publish(input);
+        const receipt = await this.publish(input);
+        await this.removeDelivered(pendingPublication);
+        return receipt;
       } catch (error) {
         const producerError =
           error instanceof MrpProducerError
@@ -54,6 +61,13 @@ export class MrpProducerClient {
     }
 
     throw lastError ?? new MrpProducerError("MRP publication failed", "relay_error", false);
+  }
+
+  private async removeDelivered(pendingPublication: PendingPublication | undefined): Promise<void> {
+    if (!pendingPublication || !this.publicationOutbox) {
+      return;
+    }
+    await this.publicationOutbox.removeDelivered(pendingPublication);
   }
 
   private async publish(input: UpsertSceneFragmentInput): Promise<SceneFragmentDeliveryReceipt> {

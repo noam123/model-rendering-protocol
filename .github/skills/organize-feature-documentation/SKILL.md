@@ -31,7 +31,8 @@ When a document is renamed, update every inbound link and index entry.
    records before choosing a location.
 2. Identify every workspace that owns implementation or operational behavior. Use directory
    names as component IDs: `mrp-core`, `mrp-relay`, `mrp-mcp-service`, `mrp-producer-sdk`,
-   `mrp-app-manager`, `mrp-app-manager-mcp-service`, `electron-sdk`, or `desktop-app`.
+   `mrp-app-manager`, `mrp-app-manager-mcp-service`, `mrp-credential-store`,
+   `github-copilot`, `electron-sdk`, or `desktop-app`.
 3. Classify the feature:
    - One implementation owner: create
      `docs/features/components/<component-name>/YYYY-MM-DD-<feature-name>.md`.

@@ -22,14 +22,16 @@ flowchart LR
   linkStyle default stroke:#8b949e;
 ```
 
-| Tool             | Public behavior                                          |
-| ---------------- | -------------------------------------------------------- |
-| `mrp_list_apps`  | List ready summaries and invalid-profile entries.        |
-| `mrp_get_app`    | Read a profile using a validated app ID.                 |
-| `mrp_create_app` | Create a profile using the manager's input schema.       |
-| `mrp_update_app` | Update mutable profile settings without changing its ID. |
+| Tool                            | Public behavior                                                              |
+| ------------------------------- | ---------------------------------------------------------------------------- |
+| `mrp_list_apps`                 | List ready summaries and invalid-profile entries.                            |
+| `mrp_get_app`                   | Read a profile using a validated app ID.                                     |
+| `mrp_create_app`                | Create a profile using the manager's input schema.                           |
+| `mrp_update_app`                | Update mutable profile settings without changing its ID.                     |
+| `mrp_upsert_automation_host`    | Create or replace one validated host connection while preserving bindings.   |
+| `mrp_upsert_automation_binding` | Create or replace one producer binding whose `hostId` is already configured. |
 
-All four tools are registered in `registerAppManagerTools`
+All six tools are registered in `registerAppManagerTools`
 ([src/server.ts:36](./src/server.ts#L36)). Success includes text and structured content;
 failures return `isError` with a manager error code and message
 ([src/server.ts:119](./src/server.ts#L119)).
@@ -93,12 +95,18 @@ npm run typecheck --workspace @mrp/app-manager-mcp-service
 ```
 
 Run from the root after building `@mrp/app-manager`; see [package.json:22](./package.json#L22).
-The native MCP test verifies the exact four-tool catalog and create/update/read/list
-operations ([src/server.test.ts:11](./src/server.test.ts#L11)).
+The native MCP test verifies the exact six-tool catalog, profile operations, host and binding
+upserts, and deterministic missing-host failure
+([tests/server.test.ts:11](./tests/server.test.ts#L11)).
 
 This service neither publishes fragments nor launches apps, queries domain data, or implements
 the planned automation output store. Register the separate
 [publication MCP service](../mrp-mcp-service/README.md) for runtime automation delivery.
+
+App-profile version 2 host and producer-binding upserts are implemented through this
+local-only service. They persist trusted configuration only; they do not provision or repair
+a host, connect an extension, launch an automation, accept raw filesystem paths or arbitrary
+controller prompts, or resolve plaintext credentials.
 
 ## Related Documentation
 

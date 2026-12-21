@@ -19,7 +19,7 @@ relay transport, producer data, or domain actions. It depends on `@mrp/electron-
 
 Legacy launches use relay and scene environment variables. Profile launches use `--app-id` or
 `MRP_APP_ID`, keep secrets in launch-time environment values, and isolate Electron state under
-the selected profile. `apps/desktop/src/profile-launch.test.ts` verifies option precedence and
+the selected profile. `apps/desktop/tests/profile-launch.test.ts` verifies option precedence and
 profile resolution; package builds verify compatibility with the SDK exports.
 
 Installable packaging, signing, auto-update, and profile-selection UI remain deferred.

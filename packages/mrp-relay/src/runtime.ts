@@ -1,5 +1,7 @@
+import { AutomationAdapter } from "@mrp/automation-adapter";
 import { ConsumerRegistry } from "./relay/consumer-registry.js";
 import { CompositeSceneManager } from "./relay/composite-scene-manager.js";
+import { PendingPublicationProcessor } from "./relay/pending-publication-processor.js";
 import { SessionManager } from "./relay/session-manager.js";
 import { PresetUiUxDesignerAgent } from "./setup/preset-ui-ux-designer-agent.js";
 import { SetupOrchestrator } from "./setup/setup-orchestrator.js";
@@ -13,6 +15,21 @@ export function createMrpServerRuntime(options: CreateMrpServerRuntimeOptions): 
   const consumers = new ConsumerRegistry();
   const composites = new CompositeSceneManager(options.stateStore);
   const handlers = createRelayToolHandlers({ sessions, consumers, composites });
+  const pendingPublications = options.publicationOutbox
+    ? new PendingPublicationProcessor(options.publicationOutbox, handlers)
+    : undefined;
+  const automationAdapter =
+    options.automationBindings || options.automationStrategies
+      ? new AutomationAdapter(options.automationBindings ?? [], options.automationStrategies ?? [])
+      : undefined;
   const setup = new SetupOrchestrator(new PresetUiUxDesignerAgent());
-  return { sessions, consumers, composites, handlers, setup };
+  return {
+    sessions,
+    consumers,
+    composites,
+    handlers,
+    ...(pendingPublications ? { pendingPublications } : {}),
+    ...(automationAdapter ? { automationAdapter } : {}),
+    setup,
+  };
 }

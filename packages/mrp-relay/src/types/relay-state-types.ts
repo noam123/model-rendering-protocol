@@ -3,6 +3,8 @@ import {
   SceneElementSchema,
   SceneLayoutSchema,
   SceneStyleSchema,
+  InteractionDescriptorSchema,
+  type InteractionDescriptor,
   type OperationalStatus,
   type SceneElement,
   type SceneLayout,
@@ -23,6 +25,7 @@ export const StoredRelayFragmentSchema = z
     fragmentId: z.string().min(1),
     producerId: z.string().min(1),
     label: z.string().min(1),
+    interactions: z.array(InteractionDescriptorSchema).optional(),
     dataAsOf: z.string().datetime().optional(),
     elements: z.array(SceneElementSchema),
     status: OperationalStatusSchema.optional(),
@@ -81,6 +84,7 @@ export interface StoredRelayFragment {
   fragmentId: string;
   producerId: string;
   label: string;
+  interactions?: InteractionDescriptor[];
   dataAsOf?: string;
   elements: SceneElement[];
   status?: OperationalStatus;
