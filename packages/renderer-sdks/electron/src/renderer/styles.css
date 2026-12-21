@@ -712,6 +712,7 @@ button {
 .mrp-line-chart {
   margin: 0;
   min-width: 0;
+  width: 100%;
 }
 
 .mrp-line-chart figcaption {
@@ -727,7 +728,6 @@ button {
   display: block;
   width: 100%;
   min-width: 420px;
-  max-height: 280px;
 }
 
 .mrp-line-chart svg text {

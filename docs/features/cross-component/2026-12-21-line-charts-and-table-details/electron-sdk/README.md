@@ -15,6 +15,11 @@ centered; low/high use circle/square markers and visible date/value legend entri
 `highlightExtrema` is true. Accessible names, text labels, native tooltips and theme tokens
 avoid dependence on color alone. Narrow views scroll the plot horizontally rather than
 discarding points or labels.
+The plot observes its available container width and uses matching SVG coordinates with a
+fixed vertical plotting range, rather than centering a fixed-aspect drawing inside a wide
+row. Text and markers remain unscaled. UTC calendar-quarter boundaries (January 1, April 1,
+July 1, October 1) and range endpoints are positioned by elapsed time, without adding data
+points. Labels use additional non-overlapping rows when adjacent dates are too close.
 
 `src/renderer/widgets/TableWidget.tsx` retains ordinary rows/cells/links and inserts a
 full-column detail row immediately below each matched stable row. It validates detail
@@ -43,6 +48,9 @@ covers standalone renderer dispatch and explicitly unsupported chart types. Exis
 tests include the newly dispatched primitive.
 Sorted-detail coverage exercises ascending, descending and restored producer order while
 retaining row error emphasis and leaving the input unchanged.
+Axis coverage includes non-observation quarter dates, exact endpoints, short/single-point
+ranges, leap-year spacing and narrow-width label staggering. Wide/narrow unpublished report
+fixtures verify container-width plots, readable text and horizontal overflow behavior.
 
 Deferred: non-line charts, ordinal/quantitative x axes, external chart libraries, pointer
 crosshairs, chart editing, and any data acquisition. Deployment is distinct from live report

@@ -5,6 +5,36 @@ const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:
 
 export class LineChartValidationError extends Error {}
 
+export function createTemporalTicks(minimumTime: number, maximumTime: number, left: number, right: number) {
+  const times = [minimumTime];
+  const quarter = new Date(minimumTime);
+  quarter.setUTCHours(0, 0, 0, 0);
+  quarter.setUTCMonth(Math.floor(quarter.getUTCMonth() / 3) * 3, 1);
+  quarter.setUTCMonth(quarter.getUTCMonth() + 3);
+  while (quarter.getTime() < maximumTime) {
+    times.push(quarter.getTime());
+    quarter.setUTCMonth(quarter.getUTCMonth() + 3);
+  }
+  if (maximumTime !== minimumTime) times.push(maximumTime);
+  const rowEnds: number[] = [];
+  return times.map((time, index) => {
+    const position =
+      minimumTime === maximumTime
+        ? (left + right) / 2
+        : left + ((time - minimumTime) / (maximumTime - minimumTime)) * (right - left);
+    const textAnchor: "start" | "middle" | "end" =
+      times.length === 1 ? "middle" : index === 0 ? "start" : index === times.length - 1 ? "end" : "middle";
+    const labelWidth = 76;
+    const labelPosition =
+      textAnchor === "middle" ? Math.max(left + labelWidth / 2, Math.min(right - labelWidth / 2, position)) : position;
+    const labelLeft = labelPosition - (textAnchor === "start" ? 0 : textAnchor === "end" ? labelWidth : labelWidth / 2);
+    let row = rowEnds.findIndex((end) => end + 8 <= labelLeft);
+    if (row === -1) row = rowEnds.length;
+    rowEnds[row] = labelLeft + labelWidth;
+    return { time, position, labelPosition, textAnchor, row, label: new Date(time).toISOString().slice(0, 10) };
+  });
+}
+
 function temporalValue(value: string): number {
   if (!calendarDate.test(value) && !timestamp.test(value)) {
     throw new LineChartValidationError("Line chart dates must be ISO calendar dates or timestamps with a timezone.");

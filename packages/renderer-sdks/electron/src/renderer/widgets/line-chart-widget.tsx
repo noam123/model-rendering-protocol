@@ -1,5 +1,6 @@
 import type { ChartElement } from "@mrp/core";
-import { LineChartValidationError, prepareLineChart } from "./line-chart-utils.js";
+import { useEffect, useRef, useState } from "react";
+import { createTemporalTicks, LineChartValidationError, prepareLineChart } from "./line-chart-utils.js";
 
 const formatValue = (value: number) =>
   new Intl.NumberFormat(undefined, {
@@ -8,6 +9,17 @@ const formatValue = (value: number) =>
   }).format(value);
 
 export function LineChartWidget({ element }: { element: ChartElement }) {
+  const plotRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(720);
+  useEffect(() => {
+    const plot = plotRef.current;
+    if (!plot) return;
+    const updateWidth = () => setWidth(Math.max(420, plot.clientWidth));
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(plot);
+    return () => observer.disconnect();
+  }, [element]);
   let chart: ReturnType<typeof prepareLineChart>;
   try {
     chart = prepareLineChart(element);
@@ -19,12 +31,12 @@ export function LineChartWidget({ element }: { element: ChartElement }) {
       </p>
     );
   }
-  const width = 720;
-  const height = 220;
   const left = 78;
   const right = width - 18;
   const top = 20;
-  const bottom = height - 34;
+  const bottom = 186;
+  const ticks = createTemporalTicks(chart.minimumTime, chart.maximumTime, left, right);
+  const height = 220 + Math.max(...ticks.map((tick) => tick.row)) * 18;
   const valueScale = Math.max(Math.abs(chart.minimumValue), Math.abs(chart.maximumValue), 1);
   const positionX = (time: number) =>
     chart.maximumTime === chart.minimumTime
@@ -42,9 +54,10 @@ export function LineChartWidget({ element }: { element: ChartElement }) {
       <figcaption>
         {element.axes.y.label ?? "Value"} · {element.axes.x.label ?? "Date"}
       </figcaption>
-      <div className="mrp-line-chart__plot">
+      <div className="mrp-line-chart__plot" ref={plotRef}>
         <svg
           viewBox={`0 0 ${width} ${height}`}
+          height={height}
           role="img"
           aria-label={`${chart.series.map((series) => series.label).join(", ")} line chart`}
         >
@@ -57,12 +70,14 @@ export function LineChartWidget({ element }: { element: ChartElement }) {
           <text x={left - 8} y={bottom} textAnchor="end">
             {formatValue(chart.minimumValue)}
           </text>
-          <text x={left} y={height - 10}>
-            {new Date(chart.minimumTime).toISOString().slice(0, 10)}
-          </text>
-          <text x={right} y={height - 10} textAnchor="end">
-            {new Date(chart.maximumTime).toISOString().slice(0, 10)}
-          </text>
+          {ticks.map((tick) => (
+            <g key={tick.time} className="mrp-line-chart__tick">
+              <line className="mrp-line-chart__axis" x1={tick.position} x2={tick.position} y1={bottom} y2={bottom + 5} />
+              <text x={tick.labelPosition} y={210 + tick.row * 18} textAnchor={tick.textAnchor}>
+                {tick.label}
+              </text>
+            </g>
+          ))}
           {chart.series.map((series, index) => (
             <g key={series.id} className={`mrp-line-chart__series mrp-line-chart__series--${index % 4}`}>
               <polyline

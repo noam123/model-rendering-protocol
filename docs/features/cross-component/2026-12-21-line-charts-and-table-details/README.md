@@ -14,6 +14,11 @@ or text detail immediately below a stable row. Existing table cells, row order, 
 tables without details behave as before. Standalone charts use the same renderer.
 Consumer-local sorting keeps each detail immediately beneath its owning row and preserves
 producer-declared row emphasis.
+Charts fill the available detail-row width with fixed-size, legible text and bounded vertical
+plot height. Their UTC x axes retain the start/end dates and label each calendar-quarter
+boundary within the data extent, even on dates without observations. Nearby labels stagger
+onto additional lines; narrow containers retain horizontal scrolling. These axis ticks do
+not add or interpolate price samples and require no producer or protocol configuration.
 
 The renderer never fetches domain data or chooses a financial analysis window. For a
 trailing-year stock report, the primary research selects the trailing 12 calendar months
@@ -115,6 +120,9 @@ finite values. Renderer tests cover unsorted/tied extrema, all daily points, mul
 negative/single-point series, explicit unsupported/unavailable messages, table ordering and
 spanning, unchanged cells, and standalone dispatch. Fresh stdio tool discovery verifies
 `rowDetails` and `highlightExtrema` without publication.
+Quarter-axis coverage checks calendar spacing, leap years, endpoint deduplication, narrow
+label collisions and preservation of supplied samples; unpublished wide/narrow fixtures
+verify full-width plotting and readable dates.
 
 Deferred: other chart types/axis combinations, interactive point inspection beyond native
 tooltips, chart editing, historical data acquisition, source auditing, and automated financial

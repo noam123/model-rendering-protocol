@@ -3,7 +3,7 @@ import test from "node:test";
 import type { ChartElement, TableElement } from "@mrp/core";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LineChartWidget } from "../renderer/widgets/line-chart-widget.js";
-import { prepareLineChart } from "../renderer/widgets/line-chart-utils.js";
+import { createTemporalTicks, prepareLineChart } from "../renderer/widgets/line-chart-utils.js";
 import { TableWidget } from "../renderer/widgets/TableWidget.js";
 
 const chart: ChartElement = {
@@ -37,6 +37,60 @@ test("sorts dates without mutating input and marks true low/high using earliest 
   assert.match(markup, /<circle class="mrp-line-chart__minimum"/);
   assert.match(markup, /<rect class="mrp-line-chart__maximum"/);
   assert.match(markup, /role="img"/);
+});
+
+test("labels calendar-quarter boundaries at proportional instants without synthesizing price samples", () => {
+  const points = [
+    { t: "2025-12-18", v: 10 },
+    { t: "2026-12-18", v: 20 },
+  ];
+  const minimumTime = Date.parse(points[0]!.t);
+  const maximumTime = Date.parse(points[1]!.t);
+  const ticks = createTemporalTicks(minimumTime, maximumTime, 78, 1182);
+  assert.deepEqual(
+    ticks.map((tick) => tick.label),
+    ["2025-12-18", "2026-01-01", "2026-04-01", "2026-07-01", "2026-10-01", "2026-12-18"],
+  );
+  for (const tick of ticks) {
+    assert.equal(tick.position, 78 + ((tick.time - minimumTime) / (maximumTime - minimumTime)) * 1104);
+  }
+  const markup = renderToStaticMarkup(
+    <LineChartWidget element={{ ...chart, series: [{ id: "annual", label: "Annual", points }] }} />,
+  );
+  for (const tick of ticks) assert.ok(markup.includes(tick.label));
+  assert.equal(markup.match(/<polyline[^>]*points="([^"]+)"/)![1]!.split(" ").length, 2);
+});
+
+test("staggers colliding quarter and endpoint labels on narrow plots, including short and leap-year ranges", () => {
+  const ticks = createTemporalTicks(Date.parse("2025-12-18"), Date.parse("2026-12-18"), 78, 402);
+  assert.equal(ticks.length, 6);
+  assert.ok(ticks.some((tick) => tick.row > 0));
+  for (const row of new Set(ticks.map((tick) => tick.row))) {
+    const rowTicks = ticks.filter((tick) => tick.row === row);
+    let previousEnd = -Infinity;
+    for (const tick of rowTicks) {
+      const labelLeft = tick.labelPosition - (tick.textAnchor === "start" ? 0 : tick.textAnchor === "end" ? 76 : 38);
+      assert.ok(labelLeft >= previousEnd + 8);
+      assert.ok(labelLeft >= 78 && labelLeft + 76 <= 402);
+      previousEnd = labelLeft + 76;
+    }
+  }
+  const short = createTemporalTicks(Date.parse("2026-03-31"), Date.parse("2026-04-02"), 78, 402);
+  assert.deepEqual(
+    short.map((tick) => tick.label),
+    ["2026-03-31", "2026-04-01", "2026-04-02"],
+  );
+  const leap = createTemporalTicks(Date.parse("2024-01-01"), Date.parse("2024-07-01"), 78, 402);
+  assert.deepEqual(
+    leap.map((tick) => tick.label),
+    ["2024-01-01", "2024-04-01", "2024-07-01"],
+  );
+  assert.equal((leap[1]!.position - 78) / 324, 91 / 182);
+  const instant = Date.parse("2026-04-01T10:00:00Z");
+  assert.deepEqual(
+    createTemporalTicks(instant, instant, 78, 402).map((tick) => tick.label),
+    ["2026-04-01"],
+  );
 });
 
 test("renders all daily points and every series, including flat, negative and single-point data", () => {
