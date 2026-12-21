@@ -8,6 +8,7 @@ import {
   MrpRenderer,
   filterHiddenFragmentElements,
   isCustomizableOverviewScene,
+  resolveAutomationRunStatusLabel,
 } from "../../src/renderer/mrp-renderer.js";
 
 test("renders sanitized automation controller status", () => {
@@ -368,6 +369,26 @@ test("treats publication as terminal even when execution status is unavailable",
   assert.match(markup, /aria-label="Run Teams automation"/);
   assert.match(markup, />▶<\/span>/);
   assert.doesNotMatch(markup, /disabled=""/);
+});
+
+test("shows a new submission instead of the previous terminal publication status", () => {
+  const completedRun = {
+    messageType: "automation_run_status" as const,
+    eventId: "event-1",
+    appId: "dev-cockpit",
+    sceneId: "scene.overview",
+    fragmentId: "teams",
+    producerId: "workflow.teams",
+    targetVersion: 1,
+    runId: "run-1",
+    executionSessionId: "execution-session-1",
+    executionStatus: "unknown" as const,
+    observedAt: "2026-12-21T12:00:00.000Z",
+    publicationStatus: "updated" as const,
+  };
+
+  assert.equal(resolveAutomationRunStatusLabel(undefined, completedRun, "ready"), "Update received");
+  assert.equal(resolveAutomationRunStatusLabel("submitting", completedRun, "ready"), "Sending run request");
 });
 
 test("reports a missing publication after the bounded timeout", () => {

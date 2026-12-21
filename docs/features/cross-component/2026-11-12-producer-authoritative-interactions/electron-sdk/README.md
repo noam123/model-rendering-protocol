@@ -19,8 +19,10 @@ acceptance as canonical data. The Play button disables while its request is pend
 the Play glyph with a reduced-motion-safe spinner and `Sending run request`, then briefly shows
 `Run accepted` after the correlated receipt. Authenticated `automation_run_status` messages
 then render one linear lifecycle label: request submission, execution state, Awaiting update,
-and Update received. Active execution and publication phases retain one compact spinner rather
-than rendering separate execution and publication rows.
+and Update received. A new local submission takes precedence over the previous run's terminal
+publication label, so clicking Play immediately replaces stale `Update received` feedback with
+`Sending run request`. Active execution and publication phases retain one compact spinner
+rather than rendering separate execution and publication rows.
 
 During execution and publication waiting, Play is replaced by a disabled busy indicator while
 the lifecycle label reports the current phase. The accepted launch result seeds `running`
@@ -66,8 +68,8 @@ The persistent flow uses the user-facing question and explanation defined in
 The UI must require explicit approval before applying a proposal, identify stale revisions,
 and never send arbitrary prompt text in an interaction payload.
 
-Renderer tests prove declaration-gated Play rendering, independent execution/publication
-lifecycle rendering, sanitized controller status, and
+Renderer tests prove declaration-gated Play rendering, immediate submission feedback after a
+previous terminal publication, independent execution/publication lifecycle rendering, sanitized controller status, and
 dismissible error feedback
 (`packages/renderer-sdks/electron/tests/renderer/mrp-renderer.test.tsx`). Typecheck, build,
 and the complete Electron SDK suite cover the integrated renderer surface. Main-process

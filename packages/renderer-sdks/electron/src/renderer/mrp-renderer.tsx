@@ -293,6 +293,39 @@ function renderElement(element: SceneElement, appId: string | null, sceneId: str
   }
 }
 
+export function resolveAutomationRunStatusLabel(
+  phase: "submitting" | "accepted" | undefined,
+  runStatus: MrpConsumerAutomationRunStatus | undefined,
+  publishedFragmentState: SceneStatus["state"] | undefined,
+): string | null {
+  switch (phase) {
+    case "submitting":
+      return "Sending run request";
+    case "accepted":
+      return "Run accepted";
+  }
+  if (!runStatus) {
+    return null;
+  }
+  if (runStatus.publicationStatus === "updated") {
+    switch (publishedFragmentState) {
+      case "error":
+        return "MRP reported error";
+      case "degraded":
+        return "Update degraded";
+      default:
+        return "Update received";
+    }
+  }
+  if (runStatus.publicationStatus === "not_received") {
+    return "Update not received";
+  }
+  if (runStatus.executionStatus === "completed") {
+    return "Awaiting update";
+  }
+  return formatExecutionStatus(runStatus.executionStatus);
+}
+
 export function filterHiddenFragmentElements(
   elements: SceneElement[],
   fragments: SceneFragmentDescriptor[],
@@ -859,23 +892,7 @@ export function MrpRenderer({
       .filter((run) => run.fragmentId === fragment.fragmentId && run.sceneId === sceneId)
       .sort((left, right) => right.observedAt.localeCompare(left.observedAt))[0];
     const publishedFragmentState = fragment.status?.state;
-    const statusLabel = runStatus
-      ? runStatus.publicationStatus === "updated"
-        ? publishedFragmentState === "error"
-          ? "MRP reported error"
-          : publishedFragmentState === "degraded"
-            ? "Update degraded"
-            : "Update received"
-        : runStatus.publicationStatus === "not_received"
-          ? "Update not received"
-        : runStatus.executionStatus === "completed"
-          ? "Awaiting update"
-          : formatExecutionStatus(runStatus.executionStatus)
-      : phase === "submitting"
-        ? "Sending run request"
-        : phase === "accepted"
-          ? "Run accepted"
-          : null;
+    const statusLabel = resolveAutomationRunStatusLabel(phase, runStatus, publishedFragmentState);
     const runIsPending =
       runStatus !== undefined &&
       runStatus.publicationStatus !== "updated" &&
