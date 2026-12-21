@@ -142,7 +142,7 @@ Descriptors are authoring references, not runtime tools or additional protocol s
 They have two forms:
 
 - **grounded element descriptors** map a stable information pattern to one semantic primitive,
-  such as KPI Summary or Metric Group; and
+  such as KPI Summary, Metric Group, or Line Chart; and
 - **composition descriptors** map a confirmed pattern to multiple validated native elements.
 
 1. Resolve the per-integration decisions in Required Design Clarification and inspect the
@@ -169,8 +169,15 @@ Natural-language requests such as "show one large active count with sprint detai
 are sufficient. Use [KPI Summary](./references/widgets/kpi-summary.md) when one value is
 semantically dominant and the remaining values are subordinate context. Use
 [Metric Group](./references/widgets/metric-group.md) when several numeric values are peers.
-Neither descriptor asks the model to calculate rows, columns, spans, or responsive breakpoints;
-the consumer owns those decisions.
+Use [Line Chart](./references/widgets/line-chart.md) for trends from already-collected dated
+numeric observations, with confirmed units, observation basis, window, coverage, and optional
+minimum/maximum markers. For a table with an always-visible history below each entity, use
+[table with per-row history](./references/widgets/native-composition.md#table-with-per-row-history).
+Verify the consumer's `supportedPrimitives`, exact `supportedCharts` shape, and
+`supportedTableRowDetails` for nested charts or text; confirm an explicit unavailable-data
+fallback instead of fabricating observations or adding MRP source calls.
+Descriptors never ask the model to calculate pixel geometry, rows, columns, spans, responsive
+breakpoints, or chart ticks; the consumer owns those decisions.
 
 ## Required Workflow
 
