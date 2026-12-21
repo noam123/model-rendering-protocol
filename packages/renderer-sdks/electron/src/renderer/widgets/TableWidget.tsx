@@ -1,5 +1,6 @@
 import type { TableColumn, TableElement } from "@mrp/core";
-import { useMemo, useState } from "react";
+import { TableElementSchema } from "@mrp/core/primitives";
+import { Fragment, useMemo, useState } from "react";
 import type { TableSortPreference } from "../../types/table-widget-types.js";
 import {
   isLinkValue,
@@ -8,6 +9,8 @@ import {
   saveTableSortPreference,
   sortTableRows,
 } from "./table-widget-utils.js";
+import { LineChartWidget } from "./line-chart-widget.js";
+import { TextWidget } from "./TextWidget.js";
 
 function textCellValue(value: unknown): string {
   if (value === null || value === undefined) {
@@ -72,14 +75,25 @@ export function TableWidget({
     );
   }
 
+  const validation = TableElementSchema.safeParse(element);
+  if (!validation.success) {
+    return (
+      <p role="alert">Invalid table row details: {validation.error.issues.map((issue) => issue.message).join("; ")}</p>
+    );
+  }
+  const details = new Map(element.rowDetails?.map((detail) => [detail.rowId, detail.element]));
   return (
-    <section>
+    <section
+      className={element.rowDetails?.length ? "mrp-table-with-details" : undefined}
+      tabIndex={element.rowDetails?.length ? 0 : undefined}
+      aria-label={element.rowDetails?.length ? "Table with row details" : undefined}
+    >
       {storageNotice ? (
         <p className="mrp-table-sort-notice" role="status">
           {storageNotice}
         </p>
       ) : null}
-      <table>
+      <table style={element.rowDetails?.length ? { minWidth: Math.max(420, element.columns.length * 100) } : undefined}>
         <thead>
           <tr>
             {element.columns.map((column) => {
@@ -108,13 +122,32 @@ export function TableWidget({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, index) => (
-            <tr key={row.id ?? `row-${index}`} className={row.style === "error" ? "mrp-table-row--error" : undefined}>
-              {element.columns.map((column) => (
-                <td key={`${row.id ?? index}:${column.id}`}>{renderCell(column, row[column.id])}</td>
-              ))}
-            </tr>
-          ))}
+          {rows.map((row, index) => {
+            const detail = row.id ? details.get(row.id) : undefined;
+            return (
+              <Fragment key={row.id ?? `row-${index}`}>
+                <tr className={row.style === "error" ? "mrp-table-row--error" : undefined}>
+                  {element.columns.map((column) => (
+                    <td key={`${row.id ?? index}:${column.id}`}>{renderCell(column, row[column.id])}</td>
+                  ))}
+                </tr>
+                {detail ? (
+                  <tr className="mrp-table-detail">
+                    <td colSpan={element.columns.length}>
+                      {detail.status && detail.status.state !== "ready" ? (
+                        <p role="status">
+                          {detail.status.message ?? detail.status.state}
+                          {detail.status.detail ? `: ${detail.status.detail}` : ""}
+                        </p>
+                      ) : null}
+                      {detail.type === "chart" ? <LineChartWidget element={detail} /> : <TextWidget element={detail} />}
+                      {detail.metadata?.dataAsOf ? <footer>Data as of {detail.metadata.dataAsOf}</footer> : null}
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
     </section>

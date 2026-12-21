@@ -102,6 +102,8 @@ export interface ChartElement extends BaseElement {
   chartType: "line" | "bar" | "area" | "pie" | "scatter";
   axes: { x: ChartAxisDef; y: ChartAxisDef };
   series: ChartSeries[];
+  /** Mark the minimum and maximum supplied point in each series; ties use the earliest date. */
+  highlightExtrema?: boolean;
 }
 
 export interface TableColumn {
@@ -128,6 +130,8 @@ export interface TableElement extends BaseElement {
   type: "table";
   columns: TableColumn[];
   rows: TableRow[];
+  /** Always-visible content immediately below the row with the matching stable id. */
+  rowDetails?: Array<{ rowId: string; element: ChartElement | TextElement }>;
 }
 
 export interface GraphNode {
@@ -364,7 +368,7 @@ const ChartAxisSchema = z.object({
   type: z.enum(["temporal", "quantitative", "ordinal"]),
 });
 
-const ChartElementSchema = z.object({
+export const ChartElementSchema = z.object({
   ...BaseElementShape,
   type: z.literal("chart"),
   chartType: z.enum(["line", "bar", "area", "pie", "scatter"]),
@@ -373,23 +377,63 @@ const ChartElementSchema = z.object({
     z.object({
       id: z.string().min(1),
       label: z.string(),
-      points: z.array(z.object({ t: z.string(), v: z.number() })),
+      points: z.array(z.object({ t: z.string(), v: z.number().finite() })),
     }),
   ),
+  highlightExtrema: z.boolean().optional(),
 });
 
-const TableElementSchema = z.object({
-  ...BaseElementShape,
-  type: z.literal("table"),
-  columns: z.array(
-    z.object({
-      id: z.string().min(1),
-      label: z.string(),
-      type: z.enum(["string", "number", "boolean", "datetime", "link"]),
-    }),
-  ),
-  rows: z.array(z.object({ id: z.string().optional(), style: z.literal("error").optional() }).catchall(z.unknown())),
-});
+export const TableElementSchema = z
+  .object({
+    ...BaseElementShape,
+    type: z.literal("table"),
+    columns: z.array(
+      z.object({
+        id: z.string().min(1),
+        label: z.string(),
+        type: z.enum(["string", "number", "boolean", "datetime", "link"]),
+      }),
+    ),
+    rows: z.array(z.object({ id: z.string().optional(), style: z.literal("error").optional() }).catchall(z.unknown())),
+    rowDetails: z
+      .array(
+        z
+          .object({
+            rowId: z.string().min(1),
+            element: z.union([ChartElementSchema.strict(), TextElementSchema.strict()]),
+          })
+          .strict(),
+      )
+      .optional(),
+  })
+  .superRefine((table, context) => {
+    if (!table.rowDetails?.length) {
+      return;
+    }
+    if (table.columns.length === 0) {
+      context.addIssue({ code: "custom", path: ["columns"], message: "Table row details require at least one column" });
+    }
+    const detailRowIds = new Set<string>();
+    const elementIds = new Set([table.id]);
+    table.rowDetails.forEach((detail, index) => {
+      if (table.rows.filter((row) => row.id === detail.rowId).length !== 1 || detailRowIds.has(detail.rowId)) {
+        context.addIssue({
+          code: "custom",
+          path: ["rowDetails", index, "rowId"],
+          message: "Each detail must reference one unique table row",
+        });
+      }
+      if (elementIds.has(detail.element.id)) {
+        context.addIssue({
+          code: "custom",
+          path: ["rowDetails", index, "element", "id"],
+          message: "Table detail element ids must be unique",
+        });
+      }
+      detailRowIds.add(detail.rowId);
+      elementIds.add(detail.element.id);
+    });
+  });
 
 const GraphElementSchema = z.object({
   ...BaseElementShape,

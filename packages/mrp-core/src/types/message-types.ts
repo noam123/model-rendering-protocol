@@ -3,7 +3,7 @@
  */
 
 import { z } from "zod";
-import type { PrimitiveType, SceneElement, TextContentType } from "./primitive-types.js";
+import type { ChartAxisDef, ChartElement, PrimitiveType, SceneElement, TextContentType } from "./primitive-types.js";
 import type { OperationalState, OperationalStatus } from "./status-types.js";
 import type { SceneFragmentDescriptor } from "./scene-fragment-types.js";
 
@@ -148,6 +148,12 @@ export interface CapabilitiesMessage {
   consumerId: string;
   supportedPrimitives: PrimitiveType[];
   supportedContentTypes?: TextContentType[];
+  supportedCharts?: Array<{
+    chartType: ChartElement["chartType"];
+    xAxisType: ChartAxisDef["type"];
+    yAxisType: ChartAxisDef["type"];
+  }>;
+  supportedTableRowDetails?: Array<"chart" | "text">;
   supportedInteractions?: string[];
   supportedLayouts?: SceneLayoutType[];
   supportedStyle?: {

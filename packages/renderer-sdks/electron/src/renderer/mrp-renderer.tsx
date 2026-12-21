@@ -12,6 +12,7 @@ import { MetricWidget } from "./widgets/MetricWidget.js";
 import { TableWidget } from "./widgets/TableWidget.js";
 import { tableSortStorageKey } from "./widgets/table-widget-utils.js";
 import { TextWidget } from "./widgets/TextWidget.js";
+import { LineChartWidget } from "./widgets/line-chart-widget.js";
 import { rendererThemeRegistry } from "./themes/registry.js";
 import {
   CANONICAL_GRID_COLUMNS,
@@ -177,6 +178,8 @@ function renderElement(element: SceneElement, appId: string | null, sceneId: str
     }
     case "text":
       return <TextWidget element={element} />;
+    case "chart":
+      return <LineChartWidget element={element} />;
     default:
       return null;
   }

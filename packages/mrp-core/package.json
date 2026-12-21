@@ -10,6 +10,10 @@
     ".": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
+    },
+    "./primitives": {
+      "types": "./dist/types/primitive-types.d.ts",
+      "import": "./dist/types/primitive-types.js"
     }
   },
   "scripts": {

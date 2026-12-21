@@ -36,6 +36,7 @@ global and component `README.md` entry points unchanged.
 | [Local automation MCP flow](./cross-component/2026-11-12-local-automation-mcp-flow/)                     | `mrp-mcp-service`, `mrp-producer-sdk`, `mrp-relay`, `electron-sdk`, `mrp-app-manager-mcp-service`                           |
 | [KPI summary widget](./cross-component/2026-11-12-kpi-summary-widget/)                                   | `mrp-core`, `electron-sdk`                                                                                                  |
 | [Metric group widget](./cross-component/2026-11-12-metric-group-widget/)                                 | `mrp-core`, `electron-sdk`                                                                                                  |
+| [Line charts and table row details](./cross-component/2026-12-21-line-charts-and-table-details/)         | `mrp-core`, `electron-sdk`                                                                                                  |
 | [Minimal fragment lifecycle slice](./cross-component/2026-11-12-minimal-lifecycle-slice/)                | `mrp-core`, `mrp-relay`, `electron-sdk`, `desktop-app`                                                                      |
 | [Personal task queue (historical overlay baseline)](./cross-component/2026-11-12-personal-task-queue/)   | `electron-sdk`, `desktop-app`; baseline external source/orchestrator automations, not current scheduler ownership           |
 | [Producer-authoritative interactions](./cross-component/2026-11-12-producer-authoritative-interactions/) | `mrp-core`, `mrp-relay`, `mrp-producer-sdk`, `electron-sdk`                                                                 |
@@ -60,7 +61,7 @@ adds the model-free-first monorepo direction and its dependencies on generic MRP
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `electron-sdk` | [External link routing](./components/electron-sdk/2026-12-07-external-link-routing.md)                                       |
 | `electron-sdk` | [Fragment navigation and update attention](./components/electron-sdk/2026-12-14-fragment-navigation-and-update-attention.md) |
-| `electron-sdk` | [Sortable tables](./components/electron-sdk/2026-12-16-sortable-tables.md)                                                     |
+| `electron-sdk` | [Sortable tables](./components/electron-sdk/2026-12-16-sortable-tables.md)                                                   |
 | `mrp-relay`    | [Durable relay storage](./components/mrp-relay/2026-11-12-durable-relay-storage.md)                                          |
 | `mrp-relay`    | [Scoped producer credentials](./components/mrp-relay/2026-12-09-scoped-producer-credentials.md)                              |
 

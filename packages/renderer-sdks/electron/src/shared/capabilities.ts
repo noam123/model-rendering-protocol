@@ -5,8 +5,10 @@ export const ELECTRON_CAPABILITIES: CapabilitiesMessage = {
   messageType: "capabilities",
   mrpVersion: "0.2",
   consumerId: "mrp-electron",
-  supportedPrimitives: ["metric", "metric-group", "kpi-summary", "text", "table"],
+  supportedPrimitives: ["metric", "metric-group", "kpi-summary", "text", "table", "chart"],
   supportedContentTypes: ["text/plain", "text/markdown"],
+  supportedCharts: [{ chartType: "line", xAxisType: "temporal", yAxisType: "quantitative" }],
+  supportedTableRowDetails: ["chart", "text"],
   supportedLayouts: ["stack", "grid", "columns"],
   supportedStyle: {
     colorSchemes: ["system", "light", "dark", "high-contrast"],
