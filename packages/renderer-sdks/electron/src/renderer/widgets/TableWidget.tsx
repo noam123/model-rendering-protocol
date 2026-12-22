@@ -81,19 +81,19 @@ export function TableWidget({
       <p role="alert">Invalid table row details: {validation.error.issues.map((issue) => issue.message).join("; ")}</p>
     );
   }
-  const details = new Map(element.rowDetails?.map((detail) => [detail.rowId, detail.element]));
+  const hasDetails = rows.some((row) => row.details?.elements.length);
   return (
     <section
-      className={element.rowDetails?.length ? "mrp-table-with-details" : undefined}
-      tabIndex={element.rowDetails?.length ? 0 : undefined}
-      aria-label={element.rowDetails?.length ? "Table with row details" : undefined}
+      className={hasDetails ? "mrp-table-with-details" : undefined}
+      tabIndex={hasDetails ? 0 : undefined}
+      aria-label={hasDetails ? "Table with row details" : undefined}
     >
       {storageNotice ? (
         <p className="mrp-table-sort-notice" role="status">
           {storageNotice}
         </p>
       ) : null}
-      <table style={element.rowDetails?.length ? { minWidth: Math.max(420, element.columns.length * 100) } : undefined}>
+      <table style={hasDetails ? { minWidth: Math.max(420, element.columns.length * 100) } : undefined}>
         <thead>
           <tr>
             {element.columns.map((column) => {
@@ -123,7 +123,7 @@ export function TableWidget({
         </thead>
         <tbody>
           {rows.map((row, index) => {
-            const detail = row.id ? details.get(row.id) : undefined;
+            const details = row.details?.elements;
             return (
               <Fragment key={row.id ?? `row-${index}`}>
                 <tr className={row.style === "error" ? "mrp-table-row--error" : undefined}>
@@ -131,17 +131,25 @@ export function TableWidget({
                     <td key={`${row.id ?? index}:${column.id}`}>{renderCell(column, row[column.id])}</td>
                   ))}
                 </tr>
-                {detail ? (
+                {details?.length ? (
                   <tr className="mrp-table-detail">
                     <td colSpan={element.columns.length}>
-                      {detail.status && detail.status.state !== "ready" ? (
-                        <p role="status">
-                          {detail.status.message ?? detail.status.state}
-                          {detail.status.detail ? `: ${detail.status.detail}` : ""}
-                        </p>
-                      ) : null}
-                      {detail.type === "chart" ? <LineChartWidget element={detail} /> : <TextWidget element={detail} />}
-                      {detail.metadata?.dataAsOf ? <footer>Data as of {detail.metadata.dataAsOf}</footer> : null}
+                      {details.map((detail) => (
+                        <Fragment key={detail.id}>
+                          {detail.status && detail.status.state !== "ready" ? (
+                            <p role="status">
+                              {detail.status.message ?? detail.status.state}
+                              {detail.status.detail ? `: ${detail.status.detail}` : ""}
+                            </p>
+                          ) : null}
+                          {detail.type === "chart" ? (
+                            <LineChartWidget element={detail} />
+                          ) : (
+                            <TextWidget element={detail} />
+                          )}
+                          {detail.metadata?.dataAsOf ? <footer>Data as of {detail.metadata.dataAsOf}</footer> : null}
+                        </Fragment>
+                      ))}
                     </td>
                   </tr>
                 ) : null}

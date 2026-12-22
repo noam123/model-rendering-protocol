@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { ChartElement, TableElement } from "@mrp/core";
 import { renderToStaticMarkup } from "react-dom/server";
-import { LineChartWidget } from "../renderer/widgets/line-chart-widget.js";
-import { createTemporalTicks, prepareLineChart } from "../renderer/widgets/line-chart-utils.js";
-import { TableWidget } from "../renderer/widgets/TableWidget.js";
+import { LineChartWidget } from "../../../src/renderer/widgets/line-chart-widget.js";
+import { createTemporalTicks, prepareLineChart } from "../../../src/renderer/widgets/line-chart-utils.js";
+import { TableWidget } from "../../../src/renderer/widgets/TableWidget.js";
 
 const chart: ChartElement = {
   id: "report.history",
@@ -180,7 +180,7 @@ test("shows explicit errors for unsupported chart/axis types and unavailable or 
   }
 });
 
-test("inserts full-width chart/text rows immediately below their parent rows without changing cells", () => {
+test("renders ordered row-owned chart/text elements in full-width details without changing cells", () => {
   const table: TableElement = {
     id: "report.table",
     type: "table",
@@ -189,14 +189,30 @@ test("inserts full-width chart/text rows immediately below their parent rows wit
       { id: "low", label: "Low (USD)", type: "number" },
     ],
     rows: [
-      { id: "first", ticker: { href: "https://example.com", label: "EXAMPLE" }, low: 10 },
-      { id: "second", ticker: "MISSING", low: null },
-    ],
-    rowDetails: [
-      { rowId: "first", element: chart },
       {
-        rowId: "second",
-        element: { id: "report.missing", type: "text", content: "History unavailable: source failed" },
+        id: "first",
+        ticker: { href: "https://example.com", label: "EXAMPLE" },
+        low: 10,
+        details: {
+          elements: [
+            chart,
+            {
+              id: "report.note",
+              type: "text",
+              content: "Observations verified.",
+              status: { state: "degraded", message: "Partial coverage", detail: "Some dates unavailable" },
+              metadata: { dataAsOf: "2026-12-18T16:00:00Z" },
+            },
+            { ...chart, id: "report.comparison", series: [{ ...chart.series[0]!, label: "Comparison trend" }] },
+          ],
+        },
+      },
+      {
+        ticker: "MISSING",
+        low: null,
+        details: {
+          elements: [{ id: "report.missing", type: "text", content: "History unavailable: source failed" }],
+        },
       },
     ],
   };
@@ -205,13 +221,21 @@ test("inserts full-width chart/text rows immediately below their parent rows wit
   assert.match(markup, /<td>10<\/td>/);
   assert.equal([...markup.matchAll(/<tr/g)].length, 5);
   assert.equal([...markup.matchAll(/colSpan="2"/g)].length, 2);
+  assert.equal([...markup.matchAll(/<svg/g)].length, 2);
   assert.ok(markup.indexOf("EXAMPLE") < markup.indexOf("<svg"));
-  assert.ok(markup.indexOf("<svg") < markup.indexOf("MISSING"));
+  assert.ok(markup.indexOf("<svg") < markup.indexOf("Observations verified."));
+  assert.ok(markup.indexOf("Observations verified.") < markup.indexOf("Comparison trend"));
+  assert.ok(markup.indexOf("Comparison trend") < markup.indexOf("MISSING"));
   assert.ok(markup.indexOf("MISSING") < markup.indexOf("History unavailable"));
-  const { rowDetails, ...ordinary } = table;
+  assert.match(markup, /Partial coverage: Some dates unavailable/);
+  assert.match(markup, /Data as of 2026-12-18T16:00:00Z/);
+  const ordinary = { ...table, rows: table.rows.map(({ details, ...row }) => row) };
   assert.equal([...renderToStaticMarkup(<TableWidget element={ordinary} />).matchAll(/<tr/g)].length, 3);
+  assert.doesNotMatch(renderToStaticMarkup(<TableWidget element={ordinary} />), /mrp-table-with-details/);
+  const empty = { ...table, rows: [{ ticker: "EMPTY", details: { elements: [] } }] };
+  assert.doesNotMatch(renderToStaticMarkup(<TableWidget element={empty} />), /mrp-table-detail|mrp-table-with-details/);
   assert.match(
-    renderToStaticMarkup(<TableWidget element={{ ...table, rowDetails: [{ rowId: "absent", element: chart }] }} />),
+    renderToStaticMarkup(<TableWidget element={{ ...table, rows: [{ details: { elements: [chart, chart] } }] }} />),
     /role="alert"/,
   );
 });
@@ -222,15 +246,22 @@ test("keeps details attached to sorted rows while preserving producer error emph
     type: "table",
     columns: [{ id: "value", label: "Value", type: "number" }],
     rows: [
-      { id: "high", value: 30, style: "error" },
-      { id: "low", value: 10 },
-    ],
-    rowDetails: [
       {
-        rowId: "high",
-        element: { ...chart, id: "report.high", series: [{ ...chart.series[0]!, label: "High row chart" }] },
+        id: "high",
+        value: 30,
+        style: "error",
+        details: {
+          elements: [
+            { ...chart, id: "report.high", series: [{ ...chart.series[0]!, label: "High row chart" }] },
+            { id: "report.high.note", type: "text", content: "High row explanation" },
+          ],
+        },
       },
-      { rowId: "low", element: { id: "report.low", type: "text", content: "Low row details" } },
+      {
+        id: "low",
+        value: 10,
+        details: { elements: [{ id: "report.low", type: "text", content: "Low row details" }] },
+      },
     ],
   };
   const original = JSON.stringify(table);
@@ -253,6 +284,7 @@ test("keeps details attached to sorted rows while preserving producer error emph
       assert.match(rows[1]!, ascending ? /Low row details/ : /High row chart/);
       assert.match(rows[2]!, ascending ? /<td>30<\/td>/ : /<td>10<\/td>/);
       assert.match(rows[3]!, ascending ? /High row chart/ : /Low row details/);
+      assert.match(rows[ascending ? 3 : 1]!, /High row explanation/);
       assert.match(markup, /<tr class="mrp-table-row--error"><td>30<\/td>/);
       assert.match(markup, new RegExp(`aria-sort="${direction ?? "none"}"`));
     }

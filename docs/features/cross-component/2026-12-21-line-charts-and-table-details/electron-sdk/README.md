@@ -22,9 +22,11 @@ July 1, October 1) and range endpoints are positioned by elapsed time, without a
 points. Labels use additional non-overlapping rows when adjacent dates are too close.
 
 `src/renderer/widgets/TableWidget.tsx` retains ordinary rows/cells/links and inserts a
-full-column detail row immediately below each matched stable row. It validates detail
-references and renders either the shared chart widget or existing safe text widget, with
-nested operational status and data timestamp when supplied. Tables with details have a
+full-column detail row immediately below each owning row. It validates `row.details.elements`
+and renders each chart/text element in producer order using the shared chart and safe text
+widgets, with nested operational status and data timestamp when supplied. Multiple elements
+share the full-width detail cell; no row-ID lookup is needed. Empty arrays add no detail row.
+Tables with details have a
 keyboard-focusable horizontal scroller and a consumer-owned minimum width per column;
 ordinary tables retain their existing layout.
 Consumer-local sorting moves each row together with its detail; producer-declared error
@@ -41,9 +43,10 @@ placeholder. Chart rendering never requests domain data or interprets a stock-se
 Rebuild core then Electron; no added packages or profile configuration. Existing themes and
 responsive scene layouts apply. Rows/details are always visible, not expandable controls.
 
-`src/tests/chart-table-details.test.tsx` covers extrema/ties, input immutability, complete
+`tests/renderer/widgets/chart-table-details.test.tsx` covers extrema/ties, input immutability, complete
 daily series, flat/negative/single-point values, invalid/unsupported data, unchanged cell/link
-rendering and row order, and full-column details. `src/tests/chart-dispatch.test.tsx`
+rendering and row order, ordered multi-element details, ID-less rows, empty details, nested
+status/timestamps, and full-column spans. `src/tests/chart-dispatch.test.tsx`
 covers standalone renderer dispatch and explicitly unsupported chart types. Existing capability
 tests include the newly dispatched primitive.
 Sorted-detail coverage exercises ascending, descending and restored producer order while
@@ -54,6 +57,8 @@ fixtures verify container-width plots, readable text and horizontal overflow beh
 
 Deferred: non-line charts, ordinal/quantitative x axes, external chart libraries, pointer
 crosshairs, chart editing, and any data acquisition. Deployment is distinct from live report
-publication; local fixtures do not authorize a real profile or report update. See
+publication; local fixtures do not authorize a real profile or report update. The previous
+table-level detail container is rejected explicitly; upgrade producers, retained payloads,
+publication services and consumers together before activation. See
 [SDK architecture](../../../../../packages/renderer-sdks/electron/README.md) and the
 [global record](../).

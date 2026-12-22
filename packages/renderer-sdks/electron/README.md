@@ -60,8 +60,9 @@ The BrowserWindow uses context isolation with Node integration disabled
 Supported primitives are `metric`, `metric-group`, `kpi-summary`, `text`, `table`, and `chart`.
 Charts currently support temporal line series with quantitative values only; optional
 `highlightExtrema` marks low/high dates and values. Tables accept always-visible chart/text
-`rowDetails` matched by stable row id. Unsupported chart kinds and unavailable/invalid
-series produce explicit messages rather than disappearing. See
+`rows[].details.elements` containing ordered chart/text elements, rendered beneath their
+owning row without reference lookups. The obsolete table-level detail container is rejected.
+Unsupported chart kinds and unavailable/invalid series produce explicit messages rather than disappearing. See
 [line charts and table row details](../../../docs/features/cross-component/2026-12-21-line-charts-and-table-details/).
 Text supports plain content and explicit Markdown; `TextWidget` uses GFM with raw HTML skipped
 ([src/shared/capabilities.ts:8](./src/shared/capabilities.ts#L8),

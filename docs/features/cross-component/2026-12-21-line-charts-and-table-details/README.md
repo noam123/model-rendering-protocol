@@ -1,16 +1,16 @@
-# Line Charts and Table Row Details
+# Line Charts and Row-Owned Table Details
 
-**Status:** Implemented local renderer and additive v0.2 contracts.
+**Status:** Implemented local renderer and v0.2 row-owned detail contract.
 
 ## Ownership and Behavior
 
 | Owner                           | Responsibility                                                                                                         |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| [mrp-core](./mrp-core/)         | Chart extrema flag, typed table detail content, reference validation, capability declarations.                         |
+| [mrp-core](./mrp-core/)         | Chart extrema flag, typed row-owned detail content, nested validation, capability declarations.                        |
 | [electron-sdk](./electron-sdk/) | Temporal line rendering, extrema markers, full-width table detail rows, explicit unsupported/unavailable presentation. |
 
-Producers supply already-collected time series. A table may attach one always-visible chart
-or text detail immediately below a stable row. Existing table cells, row order, links, and
+Producers supply already-collected time series. Each table row may own an ordered array of
+always-visible chart/text elements immediately below it. Existing table cells, row order, links, and
 tables without details behave as before. Standalone charts use the same renderer.
 Consumer-local sorting keeps each detail immediately beneath its owning row and preserves
 producer-declared row emphasis.
@@ -28,9 +28,12 @@ are not interchangeable with that producer-owned definition.
 
 ## Wire Contract
 
-`TableElement.rowDetails` is optional and contains `{rowId, element}` entries, where
-`element` is a `chart` or `text` element. Each entry must reference exactly one `rows[].id`;
-duplicate detail rows/element ids and detail content in a table without columns are rejected.
+`TableRow.details` is optional and contains `{elements: [...]}`, with ordered `chart` and
+`text` elements. The reserved `details` field is validated explicitly rather than treated
+as an arbitrary cell. Multiple elements may belong to one row; no separate `rowId` lookup or
+row identifier is required for association. Stable row IDs remain recommended for updates.
+Nested element IDs must be unique across the table's detail arrays and distinct from the
+table ID. Nonempty details require at least one column. An empty array adds no detail row.
 The detail spans all table columns. Missing history should use an explanatory text detail and
 unavailable (`null`) numeric cells, not zeroes or invented chart points.
 
@@ -45,30 +48,41 @@ Mocked example (three illustrative points, not market data):
     { "id": "yearlyLow", "label": "Year low (USD)", "type": "number" },
     { "id": "yearlyHigh", "label": "Year high (USD)", "type": "number" }
   ],
-  "rows": [{ "id": "example", "name": "Example", "yearlyLow": 10, "yearlyHigh": 30 }],
-  "rowDetails": [
+  "rows": [
     {
-      "rowId": "example",
-      "element": {
-        "id": "report.history.example",
-        "type": "chart",
-        "chartType": "line",
-        "axes": {
-          "x": { "type": "temporal", "label": "Date" },
-          "y": { "type": "quantitative", "label": "Split-adjusted close (USD)" }
-        },
-        "series": [
+      "id": "example",
+      "name": "Example",
+      "yearlyLow": 10,
+      "yearlyHigh": 30,
+      "details": {
+        "elements": [
           {
-            "id": "example",
-            "label": "Example daily close",
-            "points": [
-              { "t": "2026-01-02", "v": 10 },
-              { "t": "2026-06-05", "v": 30 },
-              { "t": "2026-12-18", "v": 20 }
-            ]
+            "id": "report.history.example",
+            "type": "chart",
+            "chartType": "line",
+            "axes": {
+              "x": { "type": "temporal", "label": "Date" },
+              "y": { "type": "quantitative", "label": "Split-adjusted close (USD)" }
+            },
+            "series": [
+              {
+                "id": "example",
+                "label": "Example daily close",
+                "points": [
+                  { "t": "2026-01-02", "v": 10 },
+                  { "t": "2026-06-05", "v": 30 },
+                  { "t": "2026-12-18", "v": 20 }
+                ]
+              }
+            ],
+            "highlightExtrema": true
+          },
+          {
+            "id": "report.history.example.note",
+            "type": "text",
+            "content": "Illustrative observations only."
           }
-        ],
-        "highlightExtrema": true
+        ]
       }
     }
   ]
@@ -83,7 +97,7 @@ mutating producer data or sampling points away.
 
 ```mermaid
 flowchart LR
-  research["Primary research: existing daily history"] --> table["Table cells + rowDetails"]
+  research["Primary research: existing daily history"] --> table["Row cells + details.elements"]
   table --> schema["MRP schema validation"]
   schema --> transport["Existing fragment / relay / scene state"]
   transport --> row["Data row"]
@@ -113,13 +127,22 @@ session to discover new fields; an already-loaded tool schema may be stale. Offl
 publication does not require a live capability query. Producers must not send undeclared
 fields to an old tool schema; report chart support unavailable until refreshed.
 
+This replaces the earlier table-level `rowDetails: [{rowId, element}]` shape; it is not an
+alias or automatic migration. Tables reject undeclared top-level fields, including that old
+container, rather than silently dropping charts. Migrate producer payloads and retained
+snapshots before activating updated services. Capability primitive names alone do not
+distinguish these shapes: verify both the publication schema and deployed consumer support
+for `rows[].details.elements`. This source change does not rewrite a live report or automation.
+
 ## Validation and Deferred Work
 
-Core tests cover roundtrip retention, row references, duplicate details, nested types and
+Core tests cover roundtrip retention, ordered multi-element arrays, rows without IDs,
+duplicate nested IDs, reserved-field validation, rejection of the obsolete container, nested types and
 finite values. Renderer tests cover unsorted/tied extrema, all daily points, multiple/flat/
 negative/single-point series, explicit unsupported/unavailable messages, table ordering and
-spanning, unchanged cells, and standalone dispatch. Fresh stdio tool discovery verifies
-`rowDetails` and `highlightExtrema` without publication.
+spanning, unchanged cells, and standalone dispatch. Generated JSON Schema exposes
+`rows[].details.elements` and nested chart fields without publication; fresh MCP discovery
+remains a deployment check.
 Quarter-axis coverage checks calendar spacing, leap years, endpoint deduplication, narrow
 label collisions and preservation of supplied samples; unpublished wide/narrow fixtures
 verify full-width plotting and readable dates.

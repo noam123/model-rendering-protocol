@@ -123,6 +123,8 @@ export interface TableRow {
   id?: string;
   /** Producer-declared semantic emphasis; never a consumer-inferred business rule. */
   style?: "error";
+  /** Always-visible content immediately below this row, in producer order. */
+  details?: { elements: Array<ChartElement | TextElement> };
   [key: string]: unknown;
 }
 
@@ -130,8 +132,6 @@ export interface TableElement extends BaseElement {
   type: "table";
   columns: TableColumn[];
   rows: TableRow[];
-  /** Always-visible content immediately below the row with the matching stable id. */
-  rowDetails?: Array<{ rowId: string; element: ChartElement | TextElement }>;
 }
 
 export interface GraphNode {
@@ -396,44 +396,39 @@ export const TableElementSchema = z
         type: z.enum(["string", "number", "boolean", "datetime", "link"]),
       }),
     ),
-    rows: z.array(z.object({ id: z.string().optional(), style: z.literal("error").optional() }).catchall(z.unknown())),
-    rowDetails: z
-      .array(
-        z
-          .object({
-            rowId: z.string().min(1),
-            element: z.union([ChartElementSchema.strict(), TextElementSchema.strict()]),
-          })
-          .strict(),
-      )
-      .optional(),
+    rows: z.array(
+      z
+        .object({
+          id: z.string().optional(),
+          style: z.literal("error").optional(),
+          details: z
+            .object({ elements: z.array(z.union([ChartElementSchema.strict(), TextElementSchema.strict()])) })
+            .strict()
+            .optional(),
+        })
+        .catchall(z.unknown()),
+    ),
   })
+  .strict()
   .superRefine((table, context) => {
-    if (!table.rowDetails?.length) {
+    if (!table.rows.some((row) => row.details?.elements.length)) {
       return;
     }
     if (table.columns.length === 0) {
       context.addIssue({ code: "custom", path: ["columns"], message: "Table row details require at least one column" });
     }
-    const detailRowIds = new Set<string>();
     const elementIds = new Set([table.id]);
-    table.rowDetails.forEach((detail, index) => {
-      if (table.rows.filter((row) => row.id === detail.rowId).length !== 1 || detailRowIds.has(detail.rowId)) {
-        context.addIssue({
-          code: "custom",
-          path: ["rowDetails", index, "rowId"],
-          message: "Each detail must reference one unique table row",
-        });
-      }
-      if (elementIds.has(detail.element.id)) {
-        context.addIssue({
-          code: "custom",
-          path: ["rowDetails", index, "element", "id"],
-          message: "Table detail element ids must be unique",
-        });
-      }
-      detailRowIds.add(detail.rowId);
-      elementIds.add(detail.element.id);
+    table.rows.forEach((row, rowIndex) => {
+      row.details?.elements.forEach((element, elementIndex) => {
+        if (elementIds.has(element.id)) {
+          context.addIssue({
+            code: "custom",
+            path: ["rows", rowIndex, "details", "elements", elementIndex, "id"],
+            message: "Table detail element ids must be unique",
+          });
+        }
+        elementIds.add(element.id);
+      });
     });
   });
 

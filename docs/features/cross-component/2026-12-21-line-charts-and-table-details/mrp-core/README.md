@@ -5,17 +5,20 @@
 ## Inputs, Outputs, and Design
 
 `src/types/primitive-types.ts` adds optional `ChartElement.highlightExtrema` and
-`TableElement.rowDetails: Array<{rowId, element: ChartElement | TextElement}>`.
+`TableRow.details?: {elements: Array<ChartElement | TextElement>}`.
 `ChartElementSchema` and `TableElementSchema` are exported and used by the existing
 `SceneElementSchema` and fragment publication schema. Nested fields survive publication,
 state validation, and MCP schema generation without a new transport.
 The `@mrp/core/primitives` export provides these same contracts without pulling the
 Node-only crypto/transport barrel into a browser bundle.
 
-Tables with details require at least one column, one unambiguous referenced row per detail,
-unique detail row references, and distinct nested element ids. Chart numeric points are
+Rows own their ordered detail arrays directly, without a separate reference lookup or a
+required row ID. Nonempty details require at least one column; empty arrays add no content.
+Nested element IDs are distinct across all rows and from the table ID. Chart numeric points are
 finite. Nested content is limited to the supported chart/text union; unknown nested fields
-are rejected rather than silently stripped. Existing table rows/cells and generic chart-type
+are rejected rather than silently stripped. `details` is a reserved, validated row field,
+while other cell fields retain their existing catch-all behavior. The table object is strict
+and rejects the obsolete top-level `rowDetails` representation. Existing declared table fields and generic chart-type
 enumerations are retained.
 
 `src/types/message-types.ts` adds optional `CapabilitiesMessage.supportedCharts` combinations
@@ -25,21 +28,23 @@ publication.
 
 ## Boundaries and Operations
 
-Core owns schema shape and references, not chart drawing, extrema calculations, source
+Core owns schema shape and nested IDs, not chart drawing, extrema calculations, source
 collection, trading calendars, or financial price basis. Nested elements are content of the
 table, not separately addressable scene elements; replace their containing table for updates.
 Use stable detail element ids within the producer's existing fragment namespace.
 
 No new runtime dependencies or configuration. Rebuild downstream workspaces and refresh MCP
-discovery when deploying. Legacy consumers must not be assumed to support the new optional
-fields.
+discovery when deploying. Migrate producer payloads and retained snapshots from the previous
+table-level representation before activation; no runtime migration or compatibility alias
+is provided. Legacy consumers must not be assumed to understand row-owned details merely
+because they advertise chart/text support.
 
 ## Validation and Deferred Work
 
-`src/tests/chart-table-details.test.ts` validates full publication roundtrips for chart/text
+`tests/schema/chart-table-details.test.ts` validates full publication roundtrips for chart/text
 details and extrema flags, backwards-compatible ordinary tables and generic chart kinds,
-orphaned/ambiguous/duplicate references, nested element ids/types, and invalid numeric/marker
-fields. Renderer validity and supported combinations are covered by the
+multi-element and ID-less rows, duplicate nested element IDs, reserved details fields,
+obsolete-container rejection, and invalid numeric/marker fields. Renderer validity and supported combinations are covered by the
 [Electron owner](../electron-sdk/).
 
 Other detail primitives and nested-element delta addressing are deferred. See the
