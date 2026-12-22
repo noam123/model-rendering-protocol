@@ -1,8 +1,41 @@
 # Model Rendering Protocol
 
-MRP is a local-first protocol and runtime for composing UI fragments from independent
-automations into shared applications. Automations keep their existing behavior while MRP
-provides an additional path for validated, retained, and interactive visual output.
+## Give your workflows a face.
+
+**Many sources. One app. Your way.**
+
+Your agents, automations, and services do useful work. MRP gives their results a shared
+home: an app that stays up to date without making you dig through separate conversations
+and reports.
+
+Connect independent sources to the same dashboard. Keep an overview of what matters,
+open a detail scene when you need more, and arrange the view around how you work.
+Keep your existing workflows and reports; add a face to their output.
+
+[![Concept animation: independent agent workflows and services publish through MRP into one dashboard. Web apps and React/Angular embedding are marked as planned.](./docs/assets/workflows-to-one-app.gif)](./docs/assets/workflows-to-one-app.mp4)
+
+[Watch the MP4](./docs/assets/workflows-to-one-app.mp4) ·
+[Animated HTML source](./docs/assets/workflows-to-one-app.html)
+
+_Concept illustration with sample data, not a live product recording. Client names illustrate
+possible MCP-capable hosts, not verified integrations. The reference setup uses GitHub
+Copilot and MRP Desktop._
+
+## One place for work from many places
+
+A summary from one workflow. Research from another. A service report from your own script.
+Each source owns its content; MRP brings their UI fragments together without requiring a
+single agent to coordinate them.
+
+| Connect your sources                                                                    | Choose their destination                                                                                                                           |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Agent workflows** publish through the MRP MCP tool.                                   | **Use MRP Desktop today:** create an app profile with your scenes and appearance.                                                                  |
+| **Scripts and services** publish through the TypeScript producer SDK or relay HTTP API. | **Build your own desktop app today:** use the Electron SDK and own the branding and packaging.                                                     |
+| **Existing automations** add MRP as another output, using data they already collect.    | **Web apps and embedded components are planned:** standalone web rendering and integration into existing React/Angular apps are not supported yet. |
+
+MRP is designed to be model-, agent-, application-, and data-source-agnostic. A source must
+publish MRP fragments through a supported interface; MRP does not automatically connect to
+arbitrary tools or collect their data.
 
 ## Main Features
 
@@ -15,24 +48,29 @@ provides an additional path for validated, retained, and interactive visual outp
 - **Multiple scenes per app**: combine overview dashboards with producer-owned detail scenes.
 - **Interactive desktop rendering**: the Electron renderer supports responsive cards,
   navigation, links, tables, metrics, themes, and unseen-update indicators.
+- **Native visual summaries**: combine KPI summaries, metric groups, Markdown, temporal line
+  charts, and tables with expandable row-owned chart and text details.
 - **MCP integration**: automations can publish through `mrp_upsert_scene_fragment` as an
   additive output without changing their primary result or source-call budget.
 - **Reusable consumer profiles**: create and launch local apps with validated profile,
   relay, scene, window, and appearance settings.
 
-## Demo
-
-[![Copilot publishes a synthetic automation fragment through the MRP relay and the Desktop dashboard updates](./docs/assets/mrp-copilot-dashboard-demo.gif)](./docs/assets/mrp-copilot-dashboard-demo.mp4)
-
-The replay shows Copilot publishing an automation fragment through MRP and the Desktop
-dashboard updating. [Watch the higher-quality MP4](./docs/assets/mrp-copilot-dashboard-demo.mp4).
+## How it works
 
 ```text
-automation -> MRP MCP service -> relay -> client SDK
+Agent workflows ── MCP ─────────┐
+                               ├── MRP relay ── Your app
+Scripts / services ─ SDK/HTTP ──┘   retain + compose   render + personalize
 ```
 
-MRP is model-, agent-, application-, and data-source-agnostic. The reference implementation
-uses an MCP-capable automation host, GitHub Copilot for authoring, and an Electron consumer.
+Sources collect their own data and publish semantic UI fragments. The relay validates
+ownership, retains the latest state, and streams composed scenes to the consumer.
+The app renders those scenes; it does not become the source of truth for your domain data.
+
+MRP is **experimental, pre-1.0, and local-first**. The implemented reference path is
+MCP publication → relay → Electron. Standalone web consumers, React/Angular embedding,
+and production-ready remote deployment remain planned—not current capabilities.
+See the [road map](./docs/planning/2026-11-12-road-map.md).
 
 ## Quick Start
 
@@ -55,8 +93,15 @@ uses an MCP-capable automation host, GitHub Copilot for authoring, and an Electr
    npm start --workspace @mrp/desktop-app -- --app-id <app-id>
    ```
 
-4. Ask Copilot to use `connect-automation-to-mrp` to add an existing automation, then run it
-   and confirm the fragment appears in MRP Desktop.
+4. In the authoring chat for an existing automation, ask:
+
+   > Use the `connect-automation-to-mrp` skill to add this automation to my MRP app.
+   > Add an overview KPI and a detail table using only data it already collects. Preserve
+   > its original prompt, schedule, configuration, normal output, existing destinations,
+   > and source-call budget. Ask before running the automation.
+
+   After an approved run, confirm the normal report succeeds, publication reports
+   `MRP: delivered`, and the fragments appear in the app.
 
 See the [complete quick start](./docs/setup/2026-11-12-quick-start.md) for detailed setup and
 verification.

@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MRP — Give your workflows a face</title>
+    <script>
+      (() => {
+        const param = new URLSearchParams(window.location.search).get("clawpilotTheme");
+        const theme = param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
+    <style>
+      :root {
+        color-scheme: light;
+        --cp-bg: #f7f4ef;
+        --cp-bg-elevated: #fcfbf8;
+        --cp-surface: #ffffff;
+        --cp-surface-soft: #f5f5f5;
+        --cp-border: #dedede;
+        --cp-border-strong: #919191;
+        --cp-text: #242424;
+        --cp-text-muted: #5c5c5c;
+        --cp-text-soft: #6f6f6f;
+        --cp-accent: #b11f4b;
+        --cp-accent-hover: #9a1a41;
+        --cp-accent-soft: rgba(177, 31, 75, 0.08);
+        --cp-accent-fg: #ffffff;
+        --cp-success: #16a34a;
+        --cp-danger: #dc2626;
+        --cp-warning: #f59e0b;
+        --cp-link: #0078d4;
+        --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+        --cp-overlay: rgba(255, 255, 255, 0.8);
+        --cp-panel: rgba(255, 255, 255, 0.86);
+        --cp-panel-strong: rgba(255, 255, 255, 0.96);
+        --cp-sheen: rgba(255, 255, 255, 0.55);
+        --cp-highlight: rgba(177, 31, 75, 0.12);
+      }
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        --cp-bg: #3d3b3a;
+        --cp-bg-elevated: #343231;
+        --cp-surface: #292929;
+        --cp-surface-soft: #2e2e2e;
+        --cp-border: #474747;
+        --cp-border-strong: #5f5f5f;
+        --cp-text: #dedede;
+        --cp-text-muted: #919191;
+        --cp-text-soft: #b0b0b0;
+        --cp-accent: #fd8ea1;
+        --cp-accent-hover: #fb7b91;
+        --cp-accent-soft: rgba(253, 142, 161, 0.14);
+        --cp-accent-fg: #1a1a1a;
+        --cp-success: #4ade80;
+        --cp-danger: #f87171;
+        --cp-warning: #fbbf24;
+        --cp-link: #4da6ff;
+        --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+        --cp-overlay: rgba(41, 41, 41, 0.88);
+        --cp-panel: rgba(41, 41, 41, 0.72);
+        --cp-panel-strong: rgba(41, 41, 41, 0.96);
+        --cp-sheen: rgba(255, 255, 255, 0.04);
+        --cp-highlight: rgba(253, 142, 161, 0.12);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: var(--cp-bg);
+        color: var(--cp-text);
+        font-family:
+          "Segoe UI",
+          Aptos,
+          Calibri,
+          -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        max-height: 100vh;
+      }
+      text {
+        fill: var(--cp-text);
+      }
+      .muted {
+        fill: var(--cp-text-muted);
+      }
+      .soft {
+        fill: var(--cp-text-soft);
+      }
+      .accent {
+        fill: var(--cp-accent);
+      }
+      .success {
+        fill: var(--cp-success);
+      }
+      .surface {
+        fill: var(--cp-surface);
+        stroke: var(--cp-border);
+      }
+      .inset {
+        fill: var(--cp-surface-soft);
+        stroke: var(--cp-border);
+      }
+      .highlight {
+        fill: var(--cp-accent-soft);
+        stroke: var(--cp-accent);
+      }
+      .tone-rose {
+        --cp-flow-color: var(--cp-accent);
+      }
+      .tone-gold {
+        --cp-flow-color: var(--cp-warning);
+      }
+      .tone-green {
+        --cp-flow-color: var(--cp-success);
+      }
+      .source-badge,
+      .metric-card {
+        fill: var(--cp-flow-color);
+        fill-opacity: 0.1;
+        stroke: var(--cp-flow-color);
+        stroke-opacity: 0.5;
+      }
+      .route {
+        fill: none;
+        stroke: var(--cp-flow-color, var(--cp-accent));
+        stroke-opacity: 0.4;
+        stroke-width: 2.5;
+      }
+      .packet {
+        fill: var(--cp-flow-color, var(--cp-accent));
+      }
+      .rule {
+        stroke: var(--cp-border);
+      }
+      .small {
+        font-size: 15px;
+      }
+      .label {
+        font-size: 18px;
+        font-weight: 600;
+      }
+      button {
+        position: fixed;
+        top: 16px;
+        right: 16px;
+        padding: 8px 16px;
+        border: 1px solid var(--cp-border-strong);
+        border-radius: 10px;
+        background: var(--cp-surface);
+        color: var(--cp-text);
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--cp-accent);
+        outline-offset: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" role="img" aria-labelledby="title description">
+      <title id="title">Give your workflows a face. Many sources. One app. Your way.</title>
+      <desc id="description">
+        Concept illustration with sample data. Independent workflows in GitHub Copilot, Claude, Codex, and scripts
+        publish through MRP into a shared desktop dashboard. Hosts are illustrative, not verified integrations. Web and
+        React/Angular embedding are planned, not supported today.
+      </desc>
+      <text x="64" y="58" class="label accent" letter-spacing="3">MODEL RENDERING PROTOCOL</text>
+      <text x="64" y="126" font-size="54" font-weight="700" letter-spacing="-1.5">Give your workflows a face.</text>
+      <text x="66" y="168" font-size="24" class="soft">Many sources. One app. Your way.</text>
+
+      <text x="64" y="226" class="small muted" letter-spacing="2">INDEPENDENT SOURCES</text>
+      <g transform="translate(64 248)" class="tone-rose">
+        <rect width="272" height="82" rx="16" class="surface" />
+        <rect x="16" y="19" width="44" height="44" rx="10" class="source-badge" />
+        <text x="38" y="47" text-anchor="middle" class="label accent">GH</text>
+        <text x="76" y="34" class="label">GitHub Copilot</text>
+        <text x="76" y="59" class="small soft">Work-item workflow</text>
+      </g>
+      <g transform="translate(64 350)" class="tone-gold">
+        <rect width="272" height="82" rx="16" class="surface" />
+        <rect x="16" y="19" width="44" height="44" rx="10" class="source-badge" />
+        <text x="38" y="47" text-anchor="middle" class="label">Cl</text>
+        <text x="76" y="34" class="label">Claude</text>
+        <text x="76" y="59" class="small soft">Review workflow</text>
+      </g>
+      <g transform="translate(64 452)" class="tone-green">
+        <rect width="272" height="82" rx="16" class="surface" />
+        <rect x="16" y="19" width="44" height="44" rx="10" class="source-badge" />
+        <text x="38" y="47" text-anchor="middle" class="label">Cx</text>
+        <text x="76" y="34" class="label">Codex</text>
+        <text x="76" y="59" class="small soft">Build workflow</text>
+      </g>
+      <g transform="translate(64 554)" class="tone-rose">
+        <rect width="272" height="82" rx="16" class="surface" />
+        <rect x="16" y="19" width="44" height="44" rx="10" class="source-badge" />
+        <text x="38" y="47" text-anchor="middle" class="label accent">{ }</text>
+        <text x="76" y="34" class="label">Your sources</text>
+        <text x="76" y="59" class="small soft">Scripts / services / more</text>
+      </g>
+      <path id="route-0" class="route tone-rose" d="M336 289 C420 289 410 442 491 442" />
+      <path id="route-1" class="route tone-gold" d="M336 391 C410 391 420 442 491 442" />
+      <path id="route-2" class="route tone-green" d="M336 493 C410 493 420 442 491 442" />
+      <path id="route-3" class="route tone-rose" d="M336 595 C420 595 410 442 491 442" />
+      <path id="destination-route" class="route" d="M605 442 L684 442" />
+      <text x="407" y="263" class="small soft" text-anchor="middle">MCP</text>
+      <text x="414" y="624" class="small soft" text-anchor="middle">SDK / HTTP</text>
+      <circle cx="548" cy="442" r="57" class="highlight" />
+      <text x="548" y="450" text-anchor="middle" font-size="28" font-weight="700" class="accent">MRP</text>
+      <text x="548" y="532" text-anchor="middle" class="small soft">Validate. Retain.</text>
+      <text x="548" y="554" text-anchor="middle" class="small soft">Compose. Deliver.</text>
+      <g id="packets">
+        <circle id="packet-0" r="5" class="packet tone-rose" />
+        <circle id="packet-1" r="5" class="packet tone-gold" />
+        <circle id="packet-2" r="5" class="packet tone-green" />
+        <circle id="packet-3" r="5" class="packet tone-rose" />
+        <circle id="packet-out" r="6" class="packet" />
+      </g>
+
+      <text x="684" y="226" class="small muted" letter-spacing="2">ONE SHARED DESTINATION</text>
+      <g transform="translate(684 248)">
+        <rect width="692" height="388" rx="16" class="surface" />
+        <circle cx="24" cy="25" r="4" fill="var(--cp-accent)" />
+        <circle cx="40" cy="25" r="4" fill="var(--cp-warning)" />
+        <circle cx="56" cy="25" r="4" fill="var(--cp-success)" />
+        <text x="346" y="31" text-anchor="middle" class="small soft">Your app / My dashboard</text>
+        <path d="M0 50 H692" class="rule" />
+        <rect x="20" y="66" width="105" height="32" rx="10" class="highlight" />
+        <text x="72" y="88" text-anchor="middle" class="small accent">Overview</text>
+        <text x="148" y="88" class="small soft">Work items</text>
+        <text x="258" y="88" class="small soft">Reviews</text>
+        <text x="343" y="88" class="small soft">Builds</text>
+        <circle cx="563" cy="81" r="4" fill="var(--cp-success)" />
+        <text x="575" y="87" class="small soft">Retained state</text>
+
+        <g transform="translate(20 116)" class="tone-rose">
+          <rect id="card-0" width="208" height="116" rx="16" class="metric-card" />
+          <text x="16" y="29" class="small soft">Work items</text>
+          <g id="pending-0">
+            <text x="16" y="75" font-size="38" font-weight="700" class="accent">--</text>
+            <text x="16" y="99" class="small soft">Waiting for source</text>
+          </g>
+          <g id="content-0" opacity="0">
+            <text id="metric-0" x="16" y="75" font-size="38" font-weight="700" class="accent">12</text>
+            <text x="16" y="99" class="small soft">Source result received</text>
+          </g>
+        </g>
+        <g transform="translate(242 116)" class="tone-gold">
+          <rect id="card-1" width="208" height="116" rx="16" class="metric-card" />
+          <text x="16" y="29" class="small soft">Ready for review</text>
+          <g id="pending-1">
+            <text x="16" y="75" font-size="38" font-weight="700">--</text>
+            <text x="16" y="99" class="small soft">Waiting for source</text>
+          </g>
+          <g id="content-1" opacity="0">
+            <text id="metric-1" x="16" y="75" font-size="38" font-weight="700">3</text>
+            <text x="16" y="99" class="small soft">Source result received</text>
+          </g>
+        </g>
+        <g transform="translate(464 116)" class="tone-green">
+          <rect id="card-2" width="208" height="116" rx="16" class="metric-card" />
+          <text x="16" y="29" class="small soft">Builds passing</text>
+          <g id="pending-2">
+            <text x="16" y="75" font-size="38" font-weight="700" class="success">--</text>
+            <text x="16" y="99" class="small soft">Waiting for source</text>
+          </g>
+          <g id="content-2" opacity="0">
+            <text id="metric-2" x="16" y="75" font-size="38" font-weight="700" class="success">8 / 8</text>
+            <text x="16" y="99" class="small soft">Source result received</text>
+          </g>
+        </g>
+        <rect x="20" y="250" width="652" height="115" rx="16" class="inset" />
+        <text x="36" y="278" class="label">Service snapshot</text>
+        <text x="36" y="309" class="small muted">SOURCE</text>
+        <text x="360" y="309" class="small muted">STATUS</text>
+        <path d="M36 320 H656" class="rule" />
+        <text x="36" y="346" class="small">Your deployment service</text>
+        <g id="pending-service">
+          <text x="360" y="346" class="small soft">Waiting for source</text>
+        </g>
+        <g id="content-service" opacity="0">
+          <text id="service-status" x="360" y="346" class="small success">Healthy / result received</text>
+        </g>
+      </g>
+
+      <text x="64" y="675" class="small muted">Keep your existing workflows and reports. Add a shared view.</text>
+      <g transform="translate(684 654)">
+        <rect width="196" height="35" rx="10" class="highlight" />
+        <text x="98" y="23" text-anchor="middle" class="small accent">Desktop / available</text>
+        <rect x="206" width="148" height="35" rx="10" class="inset" />
+        <text x="280" y="23" text-anchor="middle" class="small soft">Web / planned</text>
+        <rect x="364" width="328" height="35" rx="10" class="inset" />
+        <text x="528" y="23" text-anchor="middle" class="small soft">Embed in React / Angular / planned</text>
+      </g>
+      <text id="caption" x="64" y="739" font-size="27" font-weight="600">
+        Independent sources. One shared dashboard.
+      </text>
+      <text x="64" y="782" font-size="14" class="muted">
+        CONCEPT / SAMPLE DATA · Illustrative hosts, not verified integrations · Reference setup: GitHub Copilot + MRP
+        Desktop
+      </text>
+      <text x="1376" y="739" text-anchor="end" class="label accent">MRP</text>
+    </svg>
+    <button id="playback" type="button" aria-label="Pause animation">Pause</button>
+    <script>
+      const captureMode = new URLSearchParams(location.search).has("capture");
+      const playbackButton = document.getElementById("playback");
+      const sourceRoutes = Array.from({ length: 4 }, (_, index) => document.getElementById(`route-${index}`));
+      const destinationRoute = document.getElementById("destination-route");
+      const arrivalTimes = [1.2, 2.0, 2.8, 3.6];
+      const durationSeconds = 6;
+
+      function easeInOut(progress) {
+        const boundedProgress = Math.min(1, Math.max(0, progress));
+        return boundedProgress * boundedProgress * (3 - 2 * boundedProgress);
+      }
+
+      function updateWidgetAppearance(widgetId, progress) {
+        const pending = document.getElementById(`pending-${widgetId}`);
+        const content = document.getElementById(`content-${widgetId}`);
+        const outgoingProgress = easeInOut(progress / 0.4);
+        const incomingProgress = easeInOut((progress - 0.4) / 0.6);
+        pending.setAttribute("opacity", 1 - outgoingProgress);
+        pending.setAttribute("transform", `translate(0 ${-4 * outgoingProgress})`);
+        content.setAttribute("opacity", incomingProgress);
+        content.setAttribute("transform", `translate(0 ${8 * (1 - incomingProgress)})`);
+      }
+
+      // Deterministic time makes browser playback and exported frames use the same scene.
+      window.renderFrame = (seconds) => {
+        const time = ((seconds % durationSeconds) + durationSeconds) % durationSeconds;
+        const resetProgress = easeInOut((time - 5.65) / 0.35);
+        sourceRoutes.forEach((route, index) => {
+          const progress = (time - 0.4 - index * 0.8) / 0.8;
+          const packet = document.getElementById(`packet-${index}`);
+          const point = route.getPointAtLength(Math.min(1, Math.max(0, progress)) * route.getTotalLength());
+          packet.setAttribute("cx", point.x);
+          packet.setAttribute("cy", point.y);
+          packet.style.opacity = progress >= 0 && progress <= 1 ? "1" : "0";
+        });
+        const activeDelivery = arrivalTimes.findIndex((arrival) => time >= arrival && time < arrival + 0.275);
+        const outgoingPacket = document.getElementById("packet-out");
+        const outgoingProgress = activeDelivery < 0 ? 0 : (time - arrivalTimes[activeDelivery]) / 0.275;
+        const outgoingPoint = destinationRoute.getPointAtLength(outgoingProgress * destinationRoute.getTotalLength());
+        outgoingPacket.setAttribute("cx", outgoingPoint.x);
+        outgoingPacket.setAttribute("cy", outgoingPoint.y);
+        outgoingPacket.style.opacity = activeDelivery < 0 ? "0" : "1";
+        arrivalTimes.slice(0, 3).forEach((arrival, index) => {
+          const deliveredAt = arrival + 0.275;
+          const revealProgress = easeInOut((time - deliveredAt) / 0.42) * (1 - resetProgress);
+          updateWidgetAppearance(index, revealProgress);
+          const pulseProgress = Math.min(1, Math.max(0, (time - deliveredAt) / 0.85));
+          const pulse = Math.sin(Math.PI * pulseProgress) ** 2;
+          const card = document.getElementById(`card-${index}`);
+          card.style.fillOpacity = 0.1 + 0.1 * pulse;
+          card.style.strokeOpacity = 0.5 + 0.5 * pulse;
+          card.style.strokeWidth = 1 + pulse;
+        });
+        const serviceProgress = easeInOut((time - arrivalTimes[3] - 0.275) / 0.42) * (1 - resetProgress);
+        updateWidgetAppearance("service", serviceProgress);
+      };
+
+      let playing = !captureMode && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let elapsedSeconds = playing || captureMode ? 0 : 5;
+      let previousTimestamp;
+      playbackButton.hidden = captureMode;
+      function updatePlaybackLabel() {
+        playbackButton.textContent = playing ? "Pause" : "Play";
+        playbackButton.setAttribute("aria-label", playing ? "Pause animation" : "Play animation");
+      }
+      playbackButton.addEventListener("click", () => {
+        playing = !playing;
+        updatePlaybackLabel();
+      });
+      function animate(timestamp) {
+        if (previousTimestamp !== undefined && playing) {
+          elapsedSeconds += (timestamp - previousTimestamp) / 1000;
+        }
+        previousTimestamp = timestamp;
+        window.renderFrame(elapsedSeconds);
+        requestAnimationFrame(animate);
+      }
+      updatePlaybackLabel();
+      window.renderFrame(elapsedSeconds);
+      if (!captureMode) requestAnimationFrame(animate);
+    </script>
+  </body>
+</html>
