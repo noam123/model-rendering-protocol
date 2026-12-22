@@ -81,8 +81,9 @@ flowchart LR
 
 The Copilot extension initiates the loopback WebSocket to the adapter. The adapter does not
 expose the Copilot SDK directly and does not create or recreate saved automation prompts. The
-extension process is session-scoped and stops with its owning Copilot session; the app
-profile retains the Copilot host connection and bindings needed to reconnect.
+extension process is session-scoped. The app profile retains the Copilot host connection and
+bindings needed to reconnect when the relay restarts or Copilot recycles the extension process
+while retaining the controller session.
 
 The agent controller extension is **only the GitHub Copilot App strategy**. It is not a universal
 automation-host bridge. Claude, Codex, and every other automation host require a separate
@@ -320,9 +321,13 @@ The attach bootstrap validates the app-scoped numeric-loopback adapter endpoint 
 `os-credential://mrp/<appId>/<hostId>` reference, then resolves the local credential before
 opening the WebSocket. Neither bootstrap value, the secret, nonce, nor HMAC proof appears in
 the sanitized model-facing receipt. The app-and-host-scoped path is hosted on the relay's
-fixed loopback listener. After initial attachment, the client retries dropped connections
+fixed loopback listener. After requested attachment, the client retries dropped connections
 with capped backoff for the lifetime of the controller process, so relay restarts require no
-new controller-session turn. Ports and connection state are never persisted in `app.json`.
+new controller-session turn. When Copilot recycles the process but retains the controller
+session, the replacement resolves the one validated profile host mapped to its exact
+SDK-joined session and performs startup attachment without another model-mediated turn. No match remains
+inactive, while multiple matches fail closed. Ports and connection state are never persisted
+in `app.json`.
 
 The implemented version 1 agent controller command envelope contains only:
 
@@ -337,9 +342,12 @@ credential references, endpoints, arbitrary prompts, shell commands, and tool in
 are not envelope fields.
 
 Request-driven activation means ordinary Copilot sessions may discover the attach-tool
-metadata but do not start an extension process or WebSocket unless the tool is admitted.
-App setup creates or repairs the selected Copilot host connection and invokes the attach
-tool. Connecting a later Copilot automation may reuse that host connection; connecting an
+metadata but do not initially start an extension process or WebSocket unless the tool is
+admitted. Once a controller session has an approved profile mapping, a replacement extension
+process may read that validated mapping through `AppProfileManager` and perform startup
+attachment. App setup creates or repairs the selected Copilot host connection and invokes the
+attach tool for requested attachment.
+Connecting a later Copilot automation may reuse that host connection; connecting an
 automation from another host provisions or selects that host's own strategy configuration.
 
 ## Run Automation

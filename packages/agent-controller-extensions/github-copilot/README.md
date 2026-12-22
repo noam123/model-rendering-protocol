@@ -39,6 +39,10 @@ the sanitized attachment receipt.
 The client retries failed or dropped connections with capped exponential delay for the
 controller process lifetime and exposes in-memory connection health. Because the endpoint is
 hosted on the relay's fixed listener, relay restarts recover without another attach turn.
+When Copilot recycles the extension process but retains the controller session, the replacement
+process uses `@mrp/app-manager` to resolve the one existing validated host configuration owned
+by its SDK-joined session and performs startup attachment. Ordinary sessions with no matching host remain
+inactive, and ambiguous profile matches are rejected without resolving credentials.
 After authentication it validates app/host/session-bound,
 expiring run commands and processes them serially. A restricted `session.sendAndWait()` turn
 may authorize exactly one native `run_workflow` invocation for the validated automation ID.
@@ -60,7 +64,8 @@ dist/
   extension.json
 ```
 
-MRP-owned modules are bundled. `@microsoft/copilot-sdk/extension` remains external because
+MRP-owned modules, including the read-only app-profile manager, are bundled.
+`@microsoft/copilot-sdk/extension` remains external because
 Copilot supplies it to launched extension processes. The ESM bundle injects Node
 `createRequire(import.meta.url)` because bundled CommonJS dependencies such as `ws` require
 Node's runtime `require`; package tests guard this production activation requirement.
@@ -76,10 +81,12 @@ npm run test --workspace @mrp/github-copilot-agent-controller
 npm run typecheck --workspace @mrp/github-copilot-agent-controller
 ```
 
-Tests cover successful identity verification, requested and invocation session mismatches,
-defensive malformed-input rejection, authenticated command transport, exact workflow-tool
-authorization, invalid controller responses, sanitized host failures, generated discovery
-metadata, stable-path validation, restart reconnection, and the bundled SDK external.
+Tests cover successful identity verification, configured startup attachment after extension-process
+recycling, inactive ordinary sessions, ambiguous profile rejection, requested and invocation
+session mismatches, defensive malformed-input rejection, authenticated command transport,
+exact workflow-tool authorization, invalid controller responses, sanitized host failures,
+generated discovery metadata, stable-path validation, relay restart reconnection, and the
+bundled SDK external.
 
 The 2026-12-21 live acceptance verified real request-driven discovery, platform credential
 resolution, authenticated attachment, one restricted native workflow launch, and later
@@ -88,8 +95,9 @@ producer-authoritative MRP publication. See the
 
 ## Safety Boundaries
 
-- The extension runs only after admitted request-driven tool demand.
-- It does not read or write app profiles directly.
+- Initial extension activation remains request-driven. A replacement process may perform startup attachment only for
+  the one host already mapped to its exact SDK-joined session.
+- It reads profiles only through `AppProfileManager` validation and never writes them.
 - It does not query ADO, Teams, or another producer data source.
 - It does not publish MRP fragments.
 - It launches only the saved automation ID carried by a validated, connection-scoped command.

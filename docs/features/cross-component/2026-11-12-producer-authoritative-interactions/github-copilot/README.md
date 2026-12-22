@@ -2,10 +2,11 @@
 
 **Status:** Production package, request-driven activation metadata, attach bootstrap and local
 credential resolution, agent controller session verification, authenticated loopback
-WebSocket client, stable relay-owned endpoint reconnect, typed lifecycle command dispatch,
-restricted `run_workflow` execution, and correlated receipts implemented and live accepted
-through later producer publication. Bounded execution-session monitoring and buffered
-run-status delivery are implemented and awaiting live acceptance.
+WebSocket client, stable relay-owned endpoint reconnect, configured startup attachment after
+extension-process recycling, typed lifecycle command dispatch, restricted `run_workflow`
+execution, and correlated receipts implemented and live accepted through later producer
+publication. Bounded execution-session monitoring, buffered run-status delivery, and
+process-recycling startup attachment is awaiting live acceptance.
 **Global feature:** [Producer-Authoritative Interactions](../README.md).
 
 `@mrp/github-copilot-agent-controller` owns the GitHub Copilot App side of
@@ -60,7 +61,14 @@ The implemented extension entry module:
 
 1. calls `joinSession()` and records the exact owning session ID;
 2. registers the same attach declaration used to generate `extension.json`; and
-3. rejects malformed or mismatched agent controller session attachment.
+3. rejects malformed or mismatched agent controller session attachment; and
+4. performs startup attachment for the one existing validated profile host mapped to the joined session after
+   Copilot recycles the extension process.
+
+Configured startup attachment reads profiles through `AppProfileManager`, filters by exact
+GitHub Copilot extension and controller-session identity, and fails closed when more than one
+host matches. It does not create, update, or rotate profile configuration and does not launch
+an automation.
 
 Attach resolves the local pairing reference through `@mrp/credential-store` and fails with a
 sanitized deterministic code when the credential is missing, invalid, or unavailable. It
@@ -161,8 +169,10 @@ Packaged relay integration covers temporary app-profile loading, stable route co
 real loopback authentication, command correlation, accepted routing, shutdown, and automatic
 reconnection after a listener restart. Automated coverage also proves strict lifecycle
 status parsing, adapter subscriptions, reconnect-capable status sending, completed and
-timed-out monitor states, and relay consumer fan-out. Remaining live validation covers duplicate event
-correlation across process recovery and agent controller replacement repair.
+timed-out monitor states, relay consumer fan-out, configured process-recycling startup attachment,
+inactive unmatched sessions, and ambiguous-match rejection. Remaining live validation covers
+duplicate event correlation across process recovery, live process recycling, cold-start
+activation, and agent controller replacement repair.
 
 ## Deferred Work
 

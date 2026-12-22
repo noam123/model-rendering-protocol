@@ -13,8 +13,9 @@
 lightweight version-1 migration, guided setup, stdio authoring tools, MRP Desktop profile
 launch with profile-specific runtime isolation, and portable local credential resolution are
 available. Schema version 2 uses the accepted multi-host shape with validated binding
-references. General CLI administration, credential provisioning, profile synchronization,
-and host-connection management remain deferred.
+references. Configured GitHub Copilot host startup attachment after extension-process recycling is
+implemented. General CLI administration, credential provisioning, profile synchronization,
+cold-start activation, and broader host-connection management remain deferred.
 
 **Owner boundary:** MRP owns the generic profile schema, local profile lifecycle, setup
 experience, and official consumer launchers. Renderer SDKs consume resolved options. Custom
@@ -34,10 +35,12 @@ connection has a stable `hostId` and a discriminated host type. A binding maps
 MRP app to combine producers from multiple hosts or multiple instances of one host.
 
 The GitHub Copilot host variant stores its current agent controller session, extension identity,
-and opaque agent controller credential reference. Its physical agent controller session may rotate while
-the logical host connection and bindings remain app-scoped. Claude, Codex, and other hosts
-define separate validated variants for their own strategies; they are not required to use a
-agent controller extension or agent controller session.
+and opaque agent controller credential reference. A recycled extension process reads validated
+profiles through `AppProfileManager`, resolves the one host mapped to its exact joined session,
+and performs startup attachment. Its physical agent controller session may rotate while the logical host
+connection and bindings remain app-scoped. Claude, Codex, and other hosts define separate
+validated variants for their own strategies; they are not required to use an agent controller
+extension or agent controller session.
 
 The primary setup entry point is the `connect-automation-to-mrp` authoring skill. When a user
 connects an automation, the skill presents existing app profiles followed by **Create new

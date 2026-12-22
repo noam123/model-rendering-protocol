@@ -17,8 +17,10 @@ attachment and a real native saved-workflow launch. App-profile version 2, the p
 agent controller extension/WebSocket bridge, typed command execution, correlated receipts,
 bounded execution-session monitoring, relay lifecycle fan-out, and independent Desktop
 execution/publication indicators are implemented. Packaged multi-app runtime discovery and
-the initial live Play roundtrip are accepted. Automated setup/repair, managed configuration,
-and general producer actions remain planned.
+the initial live Play roundtrip are accepted. Configured startup attachment after Copilot recycles
+an activated extension process is implemented and awaiting live acceptance. Automated
+installation, cold-start activation, controller rotation, managed configuration, and general
+producer actions remain planned.
 **Owner boundary:** MRP owns interaction declaration, transport, correlation, validation,
 adapter routing, proposal review, and authoritative rendering. The automation host owns saved
 automation definitions and execution. The producer automation owns every domain command,
@@ -328,8 +330,9 @@ Automated coverage now proves:
 
 Remaining acceptance must prove:
 
-1. Long-running reconnect and repair behavior remains bounded to the configured
-   app/controller session after process or session replacement.
+1. Live extension-process recycling performs startup attachment only for the existing configured app/controller
+   session without launching an automation; controller-session replacement repair remains
+   bounded to an explicitly validated replacement.
 2. Multiple real app profiles can be discovered and hosted together without cross-app or
    cross-producer execution.
 3. New and legacy managed-configuration flows preserve the automation definition and apply

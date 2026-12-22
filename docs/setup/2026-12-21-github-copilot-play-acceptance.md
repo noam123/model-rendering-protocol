@@ -66,6 +66,10 @@ When rotating a controller, persist and authenticate the replacement first, then
 previous controller so its extension process and any obsolete monitor loop stop.
 After the first successful attachment, restarting the relay on the same configured host and
 port does not require invoking the attach tool again; the extension reconnects automatically.
+If Copilot recycles the activated extension process while retaining the controller session,
+the replacement resolves the one existing validated profile host mapped to that session and
+performs startup attachment automatically. This recovery does not launch an automation. A completely cold
+Copilot start may still require trusted setup to reactivate the request-driven extension.
 Only the scoped
 `/v1/apps/<appId>/automation-hosts/<hostId>/agent-controller` endpoint is valid; the
 pre-release `/agent-controller` endpoint must be rejected.
@@ -134,7 +138,8 @@ producer prompt preserves the declaration itself.
 ## Troubleshooting
 
 - **Attach identity mismatch:** replace the profile's controller identity with the SDK
-  session ID, not the project-session handle, then restart the relay and reattach.
+  session ID, not the project-session handle, then restart the relay and request attachment
+  again.
 - **Controller does not recover after relay restart:** verify the installed extension includes
   stable-path parsing and persistent reconnect support, then perform one final attachment to
   the stable endpoint. Future restarts on the same relay origin recover automatically.

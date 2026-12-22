@@ -6,13 +6,14 @@
   "description": "GitHub Copilot agent controller extension for MRP automation lifecycle commands",
   "type": "module",
   "scripts": {
-    "prebuild": "npm run build --workspace @mrp/automation-adapter",
+    "prebuild": "npm run build --workspace @mrp/app-manager && npm run build --workspace @mrp/automation-adapter",
     "build": "node scripts/build.mjs",
     "test": "npm run build && node --test tests/*.test.mjs",
     "typecheck": "node --check src/*.mjs scripts/*.mjs tests/*.mjs",
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@mrp/app-manager": "0.1.0",
     "@mrp/automation-adapter": "0.1.0",
     "@mrp/credential-store": "0.1.0",
     "ws": "^8.23.1"

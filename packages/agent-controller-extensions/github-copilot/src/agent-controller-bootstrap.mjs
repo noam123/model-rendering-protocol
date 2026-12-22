@@ -52,6 +52,37 @@ export function parseGitHubCopilotAgentControllerBootstrap(args) {
   };
 }
 
+export function createGitHubCopilotAgentControllerBootstrap({
+  appId,
+  hostId,
+  relayUrl,
+  agentControllerSessionId,
+  credentialRef,
+}) {
+  const adapterEndpoint = new URL(relayUrl);
+  switch (adapterEndpoint.protocol) {
+    case "http:":
+      adapterEndpoint.protocol = "ws:";
+      break;
+    case "https:":
+      adapterEndpoint.protocol = "wss:";
+      break;
+  }
+  adapterEndpoint.pathname =
+    `/v1/apps/${encodeURIComponent(appId)}` +
+    `/automation-hosts/${encodeURIComponent(hostId)}/agent-controller`;
+  adapterEndpoint.search = "";
+  adapterEndpoint.hash = "";
+
+  return {
+    appId,
+    hostId,
+    agentControllerSessionId,
+    adapterEndpoint: adapterEndpoint.href,
+    credentialRef,
+  };
+}
+
 function parseAdapterEndpoint(value, appId, hostId) {
   if (typeof value !== "string") {
     return undefined;

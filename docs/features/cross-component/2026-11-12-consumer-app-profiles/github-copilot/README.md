@@ -2,8 +2,9 @@
 
 **Status:** Request-driven extension package, bootstrap contract validation, local credential
 resolution, agent controller session identity verification, authenticated adapter pairing,
-and bounded reconnect health implemented; installation, credential provisioning, runtime
-startup, and repair remain planned.
+bounded reconnect health, and configured startup attachment after extension-process recycling
+implemented; installation, credential provisioning, cold-start activation, and controller
+rotation remain planned.
 **Global feature:** [Consumer App Profiles](../README.md).
 
 The GitHub Copilot agent controller extension is the GitHub Copilot App-specific host strategy
@@ -27,9 +28,14 @@ local pairing secret is never uploaded or reused as the cloud credential.
 After identity and secret validation, attach establishes the app-scoped numeric-loopback
 WebSocket. The adapter sends a short-lived nonce bound to app, host, and controller-session
 identity; the extension returns an HMAC-SHA-256 proof and requires a matching acceptance.
-Dropped connections use bounded reconnect attempts and expose in-memory health only.
+Dropped connections use bounded reconnect attempts and expose in-memory health only. If
+Copilot recycles the extension process while retaining the controller session, the replacement
+process resolves the one existing validated profile host with the same session and extension
+identity, then establishes a new authenticated connection. Zero matches leave the session
+inactive; multiple matches fail closed as ambiguous configuration.
 
-The extension does not read or write `app.json` directly. The implemented
+The extension never reads or writes `app.json` directly. It uses `AppProfileManager` for the
+read-only configured-host lookup after process recycling. The implemented
 `mrp_github_copilot_agent_controller_attach` tool verifies that the requested agent controller
 session, tool invocation session, and SDK-joined session match. Future app setup will invoke
 that tool in the designated agent controller session and persist the host connection only
@@ -40,13 +46,14 @@ the profile's session ID. Failure leaves the previous profile unchanged. Extensi
 installation does not grant any app lifecycle authority by itself; the app-specific profile
 binding and authenticated pairing are both required.
 
-Automated validation covers the attach receipt, requested-session mismatch,
+Automated validation covers configured startup attachment, inactive unmatched sessions, ambiguous
+configuration rejection, the attach receipt, requested-session mismatch,
 invocation/joined-session mismatch, numeric-loopback endpoint restrictions, app/host-bound
 credential references, successful and failed credential resolution, authenticated pairing,
 wrong-secret rejection, bounded reconnect exhaustion, undeclared fields, generated manifest,
-and bundled SDK external. Remaining validation must prove live lazy activation and real
-platform-store access, per-host process and WebSocket isolation over long-running sessions,
-failed repair rollback, and successful controller rotation.
+and bundled SDK external. Remaining validation must prove live process-recycling startup attachment,
+cold-start activation, real platform-store access, per-host process and WebSocket isolation
+over long-running sessions, failed repair rollback, and successful controller rotation.
 
 See the lifecycle-specific
 [agent controller extension record](../../2026-11-12-producer-authoritative-interactions/github-copilot/).
