@@ -49,23 +49,29 @@ the exact Desktop launch command.
 For CI, provisioning, or another non-interactive environment, use:
 
 ```bash
-npm run setup:copilot
+npm run setup:ghcp
 ```
 
-`setup:copilot` preserves the previous behavior: it builds and registers Copilot/MCP only
-and does not list, select, or create an app profile. Guided `npm run setup` fails explicitly
-when no interactive terminal is available.
+`setup:ghcp` builds MRP, registers GitHub Copilot MCP services, installs the
+`connect-automation-to-mrp` skill, and atomically installs the GitHub Copilot agent controller
+extension. The legacy `setup:copilot` name remains an alias for this flavor. It does not list,
+select, or create an app profile. Guided `npm run setup` fails explicitly when no interactive
+terminal is available.
+
+Provider setup is flavor-specific so future Claude, Codex, Microsoft 365 Copilot, or other
+integrations can install only their own transport and controller components. Unsupported
+flavors are not exposed as placeholder commands.
 
 Restart Copilot after the command completes so the host reloads its MCP configuration and
 rediscovers the skill.
 
-The current setup command does not yet install the planned GitHub Copilot agent controller extension or
-manage schema-version-2 host connections and bindings. Publication works without that control
-plane.
+The current setup command does not manage schema-version-2 host connections and bindings.
+Publication works without that control plane.
 Interactive Play against a real saved Copilot automation requires installing the production
-extension package, creating the app-scoped agent controller session, starting its authenticated
-adapter WebSocket, and persisting the binding. The production path is implemented and live
-accepted, but normal setup does not automate those provisioning steps yet. Follow
+extension package through `setup:ghcp`, creating the app-scoped agent controller session,
+starting its authenticated adapter WebSocket, and persisting the binding. The production path
+is implemented and live accepted, but normal setup does not automate those remaining
+provisioning steps yet. Follow
 [GitHub Copilot Play acceptance](./2026-12-21-github-copilot-play-acceptance.md) for the
 current manual procedure.
 
@@ -75,9 +81,8 @@ inspection is intentionally disabled.
 
 The local resolver supports an `os-credential://mrp/<appId>/<hostId>` reference backed by
 macOS Keychain, Windows Credential Manager, or Linux Secret Service. Current setup does not
-yet create that secret or install the controller extension. Cloud relay access uses a
-separate outbound credential or workload identity; it never reuses or receives the local
-agent-controller pairing secret.
+yet create that secret. Cloud relay access uses a separate outbound credential or workload
+identity; it never reuses or receives the local agent-controller pairing secret.
 
 The Copilot controller path is host-specific. Claude, Codex, and other automation hosts need
 their own adapter strategies and may use direct lifecycle APIs instead of an extension and
@@ -171,7 +176,7 @@ MRP Desktop. Copilot owns the lifecycle of the two local stdio MCP child process
 ## 4. Launch the Selected MRP Desktop Profile
 
 Guided setup already selected or created the profile. If you used the non-interactive
-`setup:copilot` path, create a profile in a fresh Copilot session with `mrp_create_app`
+`setup:ghcp` path, create a profile in a fresh Copilot session with `mrp_create_app`
 before launching Desktop. For example, create `dev-cockpit` with relay
 `http://127.0.0.1:47821`, primary scene `scene.automation-cockpit`, and a medium window.
 

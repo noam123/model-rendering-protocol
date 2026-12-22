@@ -31,7 +31,7 @@ export function createTerminalPrompt(options = {}) {
   const output = options.output ?? stdout;
   if (!input.isTTY || !output.isTTY) {
     throw new Error(
-      "Guided setup requires an interactive terminal. Use 'npm run setup:copilot' for non-interactive setup.",
+      "Guided setup requires an interactive terminal. Use a provider setup flavor such as 'npm run setup:ghcp' for non-interactive setup.",
     );
   }
 

@@ -111,6 +111,6 @@ test("fails explicitly when interactive input is unavailable", () => {
         input: { isTTY: false },
         output: { isTTY: false },
       }),
-    /requires an interactive terminal.*setup:copilot/,
+    /requires an interactive terminal.*setup:ghcp/,
   );
 });

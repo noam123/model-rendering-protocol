@@ -11,11 +11,12 @@
 
 **Status:** Partially implemented. Local profile storage, schema-version-2 parsing with
 lightweight version-1 migration, guided setup, stdio authoring tools, MRP Desktop profile
-launch with profile-specific runtime isolation, and portable local credential resolution are
-available. Schema version 2 uses the accepted multi-host shape with validated binding
-references. Configured GitHub Copilot host startup attachment after extension-process recycling is
-implemented. General CLI administration, credential provisioning, profile synchronization,
-cold-start activation, and broader host-connection management remain deferred.
+launch with profile-specific runtime isolation, portable local credential resolution, and
+atomic GitHub Copilot agent controller extension installation are available. Schema version 2
+uses the accepted multi-host shape with validated binding references. Configured GitHub Copilot
+host startup attachment after extension-process recycling is implemented. General CLI
+administration, credential provisioning, profile synchronization, cold-start activation, and
+broader host-connection management remain deferred.
 
 **Owner boundary:** MRP owns the generic profile schema, local profile lifecycle, setup
 experience, and official consumer launchers. Renderer SDKs consume resolved options. Custom
@@ -51,8 +52,8 @@ before connecting the automation.
 Repository onboarding also provides `npm run setup`. It preserves the existing Copilot/MCP
 registration behavior, lists valid local profiles, and lets the user reuse one or create one
 through `AppProfileManager`. It never asks for plaintext credentials and prints the exact
-Desktop command for the selected profile. `npm run setup:copilot` remains the non-interactive,
-registration-only path.
+Desktop command for the selected profile. Provider-flavored commands such as
+`npm run setup:ghcp` remain non-interactive and do not select or create profiles.
 
 An equivalent CLI remains useful for direct profile administration:
 
@@ -63,7 +64,10 @@ mrp app run work-cockpit
 
 Profile creation does not change an MRP scene or producer automation. The stable profile
 `appId` is also the protocol namespace used by producers, relay resources, receipts, and
-consumers. Producers publish protocol-owned semantic data to a selected `(appId, sceneId)`;
+consumers. A provider setup flavor installs its declared extension into the selected host home
+without creating a host connection or granting lifecycle authority. `setup:ghcp` is the
+implemented GitHub Copilot flavor, and `setup:copilot` remains its compatibility alias.
+Producers publish protocol-owned semantic data to a selected `(appId, sceneId)`;
 the remaining profile preferences configure how an official consumer connects to and
 presents that data.
 
@@ -88,6 +92,10 @@ presents that data.
 - Resolve strict `os-credential://mrp/<appId>/<credentialId>` references through macOS
   Keychain, Windows Credential Manager, or Linux Secret Service without logging or persisting
   secret material.
+- Resolve the GitHub Copilot flavor's agent controller extension through package metadata and
+  atomically replace its extension directory during `npm run setup:ghcp`, removing stale bundle
+  files while preserving the previous installation if replacement fails. Other providers own
+  separate flavors rather than sharing a hardcoded controller.
 - Expose app list/get/create/update plus `mrp_upsert_automation_host` and
   `mrp_upsert_automation_binding` from the dedicated local stdio
   `@mrp/app-manager-mcp-service`.
@@ -127,8 +135,7 @@ The host-management operations below are accepted design, not current implemente
   launches still require `MRP_API_KEY` when a relay credential reference is present.
 - Host-specific provisioning, repair, rotation, runtime startup, and aggregate health
   orchestration.
-- GitHub Copilot agent-controller-session creation and extension installation for the
-  `github-copilot-app` host variant.
+- GitHub Copilot agent-controller-session creation for the `github-copilot-app` host variant.
 - Host-specific provisioning and repair orchestration above the implemented persistence
   tools.
 
@@ -294,8 +301,8 @@ update serialization, native MCP discovery and invocation, app-only stdio operat
 publication-only HTTP operation, profile launch option resolution, isolated user-data paths,
 profile-managed appearance paths, and consumer theme precedence.
 Repository setup coverage verifies existing-profile reuse, manager-backed creation with
-derived defaults, invalid and cancelled input, explicit non-interactive failure, and continued
-registration-only `setup:copilot` behavior.
+derived defaults, invalid and cancelled input, explicit non-interactive failure, and
+provider-flavored non-interactive setup behavior.
 Electron SDK coverage additionally verifies canonical grid defaults, responsive conversion,
 saved-layout reconciliation, collisions, and malformed stored placement handling.
 Protocol and relay coverage also verifies app-scoped publication routes, explicit app identity

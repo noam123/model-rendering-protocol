@@ -150,14 +150,21 @@ For a local GitHub Copilot CLI/App checkout, run from the repository root:
 
 ```bash
 npm ci
-npm run setup:copilot
+npm run setup:ghcp
 ```
 
-The setup command builds MRP, installs the authoring skill, resolves the absolute Node
-executable, built CLI, and working-directory paths, and safely merges the two registrations into
-`$HOME/.copilot/mcp-config.json`. It preserves unrelated configuration and existing MRP
-environment values. `COPILOT_HOME` selects a non-default Copilot home; an explicit
-`MRP_RELAY_URL` overrides the relay URL written for the publication service.
+The GitHub Copilot flavor builds MRP, installs the authoring skill and agent controller
+extension, resolves the absolute Node executable, built CLI, and working-directory paths, and
+safely merges the two registrations into `$HOME/.copilot/mcp-config.json`. The extension
+package declares its installation identity, and setup atomically replaces that directory so
+stale generated files are removed without leaving a partial installation. It preserves
+unrelated configuration and existing MRP environment values. `COPILOT_HOME` selects a
+non-default Copilot home; an explicit `MRP_RELAY_URL` overrides the relay URL written for the
+publication service.
+
+The legacy `setup:copilot` command aliases `setup:ghcp`. Future Claude, Codex, Microsoft 365
+Copilot, or other integrations own separate setup flavors and install only their supported
+transport or controller components; unsupported flavors are not advertised.
 
 Copilot spawns both local services as MCP stdio children. This is required because the host
 must own their stdin/stdout pipes for initialization, discovery, and tool calls. npm workspace

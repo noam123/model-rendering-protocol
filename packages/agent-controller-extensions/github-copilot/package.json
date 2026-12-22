@@ -4,6 +4,9 @@
   "license": "Apache-2.0",
   "private": true,
   "description": "GitHub Copilot agent controller extension for MRP automation lifecycle commands",
+  "mrp": {
+    "copilotExtensionId": "mrp-github-copilot-agent-controller"
+  },
   "type": "module",
   "scripts": {
     "prebuild": "npm run build --workspace @mrp/app-manager && npm run build --workspace @mrp/automation-adapter",

@@ -1,10 +1,10 @@
 # GitHub Copilot Agent Controller App-Profile Responsibility
 
-**Status:** Request-driven extension package, bootstrap contract validation, local credential
-resolution, agent controller session identity verification, authenticated adapter pairing,
-bounded reconnect health, and configured startup attachment after extension-process recycling
-implemented; installation, credential provisioning, cold-start activation, and controller
-rotation remain planned.
+**Status:** Request-driven extension package, atomic setup installation, bootstrap contract
+validation, local credential resolution, agent controller session identity verification,
+authenticated adapter pairing, bounded reconnect health, and configured startup attachment
+after extension-process recycling implemented; credential provisioning, cold-start activation,
+and controller rotation remain planned.
 **Global feature:** [Consumer App Profiles](../README.md).
 
 The GitHub Copilot agent controller extension is the GitHub Copilot App-specific host strategy
@@ -16,6 +16,14 @@ is per MRP app and configured host connection. Each `github-copilot-app` host en
 current agent controller session, one extension identity, and one opaque credential
 reference. Copilot starts a separate extension process in each activated agent controller
 session, producing an isolated runtime for that app and host connection.
+
+The `setup:ghcp` provider flavor installs this extension and reads its installation identity
+from package metadata. It atomically replaces the directory under
+`$COPILOT_HOME/extensions/mrp-github-copilot-agent-controller`, defaulting `COPILOT_HOME` to
+`~/.copilot`. This removes stale bundle files and preserves the previous installation if
+replacement fails. The legacy `setup:copilot` command aliases this flavor. Users restart
+Copilot after setup to activate the bundle. Installation alone creates no app profile,
+controller session, credential, host, or binding.
 
 The local reference uses `os-credential://mrp/<appId>/<hostId>`.
 `@mrp/credential-store` resolves it from macOS Keychain, Windows Credential Manager, or Linux
@@ -46,8 +54,9 @@ the profile's session ID. Failure leaves the previous profile unchanged. Extensi
 installation does not grant any app lifecycle authority by itself; the app-specific profile
 binding and authenticated pairing are both required.
 
-Automated validation covers configured startup attachment, inactive unmatched sessions, ambiguous
-configuration rejection, the attach receipt, requested-session mismatch,
+Automated validation covers setup installation and stale-directory replacement, configured
+startup attachment, inactive unmatched sessions, ambiguous configuration rejection, the attach
+receipt, requested-session mismatch,
 invocation/joined-session mismatch, numeric-loopback endpoint restrictions, app/host-bound
 credential references, successful and failed credential resolution, authenticated pairing,
 wrong-secret rejection, bounded reconnect exhaustion, undeclared fields, generated manifest,

@@ -18,7 +18,15 @@ to query the producer's domain sources.
 
 ## Prerequisites
 
-- Build the repository and the `@mrp/github-copilot-agent-controller` package.
+- Run the GitHub Copilot setup flavor:
+
+  ```bash
+  npm run setup:ghcp
+  ```
+
+  This builds the repository, registers its MCP services, and atomically installs the
+  `@mrp/github-copilot-agent-controller` package in the user extension namespace.
+
 - Select an app-profile version 2 manifest.
 - Identify the saved automation ID and the exact `producerId` in the retained fragment.
 - Create one local Copilot chat for the app/host connection with
@@ -27,7 +35,7 @@ to query the producer's domain sources.
 - Store a 32-byte random pairing secret as 43-character unpadded base64url in the platform
   credential store at `os-credential://mrp/<appId>/<hostId>`. Never print or serialize it.
 
-Copy the built extension files into the user extension namespace:
+The setup command installs the built extension files into:
 
 ```text
 ~/.copilot/extensions/mrp-github-copilot-agent-controller/
@@ -35,6 +43,8 @@ Copy the built extension files into the user extension namespace:
   extension.mjs
   extension.mjs.map
 ```
+
+Restart Copilot after setup so the host activates the installed extension.
 
 Use the app-manager tools to upsert:
 

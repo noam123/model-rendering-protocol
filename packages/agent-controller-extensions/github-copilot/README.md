@@ -69,10 +69,21 @@ MRP-owned modules, including the read-only app-profile manager, are bundled.
 Copilot supplies it to launched extension processes. The ESM bundle injects Node
 `createRequire(import.meta.url)` because bundled CommonJS dependencies such as `ws` require
 Node's runtime `require`; package tests guard this production activation requirement.
-A future setup/repair flow will copy the contents of `dist/` into the user's Copilot
-extension namespace under the logical extension ID
-`mrp-github-copilot-agent-controller`. The accepted manual installation copies those three
-files into `~/.copilot/extensions/mrp-github-copilot-agent-controller/`.
+Run the GitHub Copilot setup flavor:
+
+```bash
+npm run setup:ghcp
+```
+
+The flavor reads the package's declared Copilot extension ID and atomically replaces its
+installed directory with the contents of `dist/`. The legacy `setup:copilot` command is an
+alias for `setup:ghcp`.
+
+```text
+~/.copilot/extensions/mrp-github-copilot-agent-controller/
+```
+
+Restart Copilot after setup so the host activates the installed bundle.
 
 ## Development
 

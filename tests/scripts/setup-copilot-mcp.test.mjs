@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createCopilotMcpConfig, setupCopilotMcp } from "../../scripts/setup-copilot-mcp.mjs";
+import { createCopilotMcpConfig, setupCopilotMcp, setupGithubCopilot } from "../../scripts/setup-copilot-mcp.mjs";
 
 async function createFixture() {
   const root = await mkdtemp(path.join(tmpdir(), "mrp-copilot-setup-"));
@@ -12,16 +12,29 @@ async function createFixture() {
   const appManagerDirectory = path.join(repoRoot, "packages", "mrp-app-manager-mcp-service", "dist");
   const publicationDirectory = path.join(repoRoot, "packages", "mrp-mcp-service", "dist");
   const skillDirectory = path.join(repoRoot, ".github", "skills", "connect-automation-to-mrp");
+  const extensionDirectory = path.join(repoRoot, "packages", "agent-controller-extensions", "github-copilot", "dist");
   await mkdir(appManagerDirectory, { recursive: true });
   await mkdir(publicationDirectory, { recursive: true });
   await mkdir(skillDirectory, { recursive: true });
+  await mkdir(extensionDirectory, { recursive: true });
   await writeFile(path.join(appManagerDirectory, "cli.js"), "// app manager\n", { mode: 0o644 });
   await writeFile(path.join(publicationDirectory, "cli.js"), "// publication\n", { mode: 0o644 });
   await writeFile(path.join(skillDirectory, "SKILL.md"), "# Test skill\n");
+  await writeFile(
+    path.join(repoRoot, "packages", "agent-controller-extensions", "github-copilot", "package.json"),
+    JSON.stringify({
+      mrp: {
+        copilotExtensionId: "mrp-github-copilot-agent-controller",
+      },
+    }),
+  );
+  await writeFile(path.join(extensionDirectory, "extension.json"), '{"name":"test"}\n');
+  await writeFile(path.join(extensionDirectory, "extension.mjs"), "// extension\n");
+  await writeFile(path.join(extensionDirectory, "extension.mjs.map"), "{}\n");
   return { copilotHome, repoRoot, root };
 }
 
-test("creates configuration and installs the skill", async (context) => {
+test("creates configuration and installs the skill without selecting an agent controller extension", async (context) => {
   const fixture = await createFixture();
   context.after(() => rm(fixture.root, { recursive: true, force: true }));
 
@@ -41,7 +54,53 @@ test("creates configuration and installs the skill", async (context) => {
     await readFile(path.join(fixture.copilotHome, "skills", "connect-automation-to-mrp", "SKILL.md"), "utf8"),
     "# Test skill\n",
   );
+  assert.equal(result.extensionDirectory, undefined);
+  await assert.rejects(() => stat(path.join(fixture.copilotHome, "extensions")), {
+    code: "ENOENT",
+  });
   assert.equal((await stat(result.configPath)).mode & 0o777, 0o600);
+});
+
+test("GitHub Copilot setup installs its controller extension and replaces a stale installation", async (context) => {
+  const fixture = await createFixture();
+  context.after(() => rm(fixture.root, { recursive: true, force: true }));
+  const installedExtensionDirectory = path.join(
+    fixture.copilotHome,
+    "extensions",
+    "mrp-github-copilot-agent-controller",
+  );
+  await mkdir(installedExtensionDirectory, { recursive: true });
+  await writeFile(path.join(installedExtensionDirectory, "stale.mjs"), "// stale\n");
+
+  const result = await setupGithubCopilot(fixture);
+
+  await assert.rejects(() => readFile(path.join(installedExtensionDirectory, "stale.mjs"), "utf8"), {
+    code: "ENOENT",
+  });
+  assert.equal(await readFile(path.join(installedExtensionDirectory, "extension.mjs"), "utf8"), "// extension\n");
+  assert.equal(result.extensionDirectory, installedExtensionDirectory);
+});
+
+test("rejects unknown internal agent controller extension selections", async (context) => {
+  const fixture = await createFixture();
+  context.after(() => rm(fixture.root, { recursive: true, force: true }));
+
+  await assert.rejects(
+    () =>
+      setupCopilotMcp({
+        ...fixture,
+        agentControllerExtension: "../other",
+      }),
+    /lowercase kebab-case/,
+  );
+  await assert.rejects(
+    () =>
+      setupCopilotMcp({
+        ...fixture,
+        agentControllerExtension: "unknown-host",
+      }),
+    /Unknown agent controller extension/,
+  );
 });
 
 test("preserves unrelated configuration and existing MRP environment", async (context) => {

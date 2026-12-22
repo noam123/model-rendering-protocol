@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_RELAY_URL = "http://127.0.0.1:47821";
+const AGENT_CONTROLLER_EXTENSION_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MCP_SERVER_NAMES = ["mrp-app-manager", "mrp"];
 
 function assertRecord(value, label) {
@@ -39,6 +40,13 @@ function validateRelayUrl(value) {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error("MRP_RELAY_URL must use HTTP or HTTPS");
+  }
+  return value;
+}
+
+function validateAgentControllerExtensionName(value) {
+  if (typeof value !== "string" || !AGENT_CONTROLLER_EXTENSION_NAME_PATTERN.test(value)) {
+    throw new Error("Agent controller extension names must use lowercase kebab-case");
   }
   return value;
 }
@@ -154,6 +162,34 @@ async function replaceDirectory(source, destination) {
   }
 }
 
+async function resolveAgentControllerExtension(repoRoot, extensionName) {
+  if (extensionName === undefined) {
+    return undefined;
+  }
+
+  validateAgentControllerExtensionName(extensionName);
+  const packageDirectory = path.join(repoRoot, "packages", "agent-controller-extensions", extensionName);
+  let packageConfig;
+  try {
+    packageConfig = JSON.parse(await readFile(path.join(packageDirectory, "package.json"), "utf8"));
+  } catch (error) {
+    if (error?.code === "ENOENT") {
+      throw new Error(`Unknown agent controller extension: ${extensionName}`);
+    }
+    if (error instanceof SyntaxError) {
+      throw new Error(`Cannot parse agent controller extension package metadata: ${extensionName}`);
+    }
+    throw error;
+  }
+
+  const extensionId = packageConfig?.mrp?.copilotExtensionId;
+  validateAgentControllerExtensionName(extensionId);
+  return {
+    extensionId,
+    source: path.join(packageDirectory, "dist"),
+  };
+}
+
 export async function setupCopilotMcp(options = {}) {
   const repoRoot = path.resolve(options.repoRoot ?? path.join(path.dirname(fileURLToPath(import.meta.url)), ".."));
   const copilotHome = path.resolve(options.copilotHome ?? process.env.COPILOT_HOME ?? path.join(homedir(), ".copilot"));
@@ -162,9 +198,14 @@ export async function setupCopilotMcp(options = {}) {
   const appManagerCli = path.join(repoRoot, "packages", "mrp-app-manager-mcp-service", "dist", "cli.js");
   const publicationCli = path.join(repoRoot, "packages", "mrp-mcp-service", "dist", "cli.js");
   const skillSource = path.join(repoRoot, ".github", "skills", "connect-automation-to-mrp");
+  const agentControllerExtension = await resolveAgentControllerExtension(repoRoot, options.agentControllerExtension);
 
   await access(nodeCommand, platform === "win32" ? constants.R_OK : constants.X_OK);
-  for (const requiredPath of [appManagerCli, publicationCli, skillSource]) {
+  const requiredPaths = [appManagerCli, publicationCli, skillSource];
+  if (agentControllerExtension !== undefined) {
+    requiredPaths.push(agentControllerExtension.source);
+  }
+  for (const requiredPath of requiredPaths) {
     await access(requiredPath, constants.R_OK);
   }
 
@@ -180,20 +221,41 @@ export async function setupCopilotMcp(options = {}) {
 
   await writeJsonAtomically(configPath, nextConfig, mode);
   await replaceDirectory(skillSource, path.join(copilotHome, "skills", "connect-automation-to-mrp"));
+  const extensionDirectory =
+    agentControllerExtension === undefined
+      ? undefined
+      : path.join(copilotHome, "extensions", agentControllerExtension.extensionId);
+  if (agentControllerExtension !== undefined) {
+    await replaceDirectory(agentControllerExtension.source, extensionDirectory);
+  }
 
   return {
     configPath,
     copilotHome,
+    extensionDirectory,
     mrpHome: nextConfig.mcpServers["mrp-app-manager"].env?.MRP_HOME,
     relayUrl: nextConfig.mcpServers.mrp.env.MRP_RELAY_URL,
     serverNames: MCP_SERVER_NAMES,
   };
 }
 
+export function setupGithubCopilot(options = {}) {
+  return setupCopilotMcp({
+    ...options,
+    agentControllerExtension: "github-copilot",
+  });
+}
+
 async function main() {
-  const result = await setupCopilotMcp();
+  if (process.argv.length > 2) {
+    throw new Error("setup:ghcp does not accept provider-selection arguments");
+  }
+  const result = await setupGithubCopilot();
   console.log(`Configured ${result.serverNames.join(" and ")} in ${result.configPath}.`);
   console.log(`Installed connect-automation-to-mrp under ${path.join(result.copilotHome, "skills")}.`);
+  if (result.extensionDirectory !== undefined) {
+    console.log(`Installed the selected agent controller extension under ${result.extensionDirectory}.`);
+  }
   console.log(`Publication relay: ${result.relayUrl}`);
   console.log("Restart Copilot, then verify both MCP tool catalogs from a fresh session.");
   console.log("Start the relay and MRP Desktop separately; Copilot spawns both stdio MCP services.");
