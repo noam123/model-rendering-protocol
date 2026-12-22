@@ -69,6 +69,13 @@ export interface MrpConsumerActionResult {
   automationRun?: EventResultMessage["automationRun"];
 }
 
+export interface ReloadAutomationConfigurationResult {
+  status: "accepted" | "rejected";
+  bindingCount?: number;
+  bindingConfigured?: boolean;
+  detail?: string;
+}
+
 export interface RemoveSceneFragmentRequest {
   appId: string;
   sceneId: string;
@@ -109,6 +116,7 @@ export interface MrpPreloadApi {
   sendInteractionEvent: (event: MrpInteractionEvent) => Promise<MrpConsumerActionResult>;
   removeSceneFragment: (request: RemoveSceneFragmentRequest) => Promise<MrpConsumerActionResult>;
   refreshSceneFragment: (request: RefreshSceneFragmentRequest) => Promise<RefreshSceneFragmentResult>;
+  reloadAutomationConfiguration: (producerId: string) => Promise<ReloadAutomationConfigurationResult>;
   getAppearanceSettings: () => Promise<MrpConsumerAppearanceSettings>;
   setAppearanceColorScheme: (colorScheme: MrpConsumerColorScheme) => Promise<MrpConsumerAppearanceUpdateResult>;
   chooseAppearanceIcon: (kind: MrpConsumerIconKind) => Promise<MrpConsumerAppearanceUpdateResult>;

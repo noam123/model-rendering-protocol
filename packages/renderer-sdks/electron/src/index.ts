@@ -20,6 +20,7 @@ export type {
   MrpConsumerState,
   MrpConsumerWindowBounds,
   MrpPreloadApi,
+  ReloadAutomationConfigurationResult,
   RemoveSceneFragmentRequest,
 } from "./types/mrp-consumer-types.js";
 export type { RendererThemeDefinition } from "./types/theme-types.js";

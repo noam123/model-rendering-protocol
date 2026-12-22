@@ -44,6 +44,18 @@ test("validates interaction results", () => {
     },
   } as const;
   assert.deepEqual(EventResultMessageSchema.parse(result), result);
+  for (const reasonCode of ["automation_binding_unavailable", "automation_configuration_unavailable"] as const) {
+    assert.equal(
+      EventResultMessageSchema.parse({
+        messageType: "event_result",
+        eventId: fragmentEvent.eventId,
+        status: "rejected",
+        reasonCode,
+        detail: "Automation configuration is unavailable.",
+      }).reasonCode,
+      reasonCode,
+    );
+  }
 });
 
 test("validates automation execution status without conflating publication", () => {

@@ -101,7 +101,7 @@ Verify the publication-driven lifecycle:
 1. The accepted launch shows `Running`. The controller performs no periodic execution-session
    inspection and therefore creates no recurring controller turns or update sounds.
 2. A newer matching fragment restores Play and shows `Update received`, `Update degraded`, or
-   `MRP reported error` according to the producer-published status.
+   `Producer reported error` according to the producer-published status.
 3. If no matching publication arrives within 30 minutes, Play is restored and the widget shows
    `Update not received`. This timeout cannot identify an exact producer or transport cause
    because the relay received no publication.

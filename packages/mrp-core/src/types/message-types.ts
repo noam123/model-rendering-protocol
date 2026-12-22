@@ -248,6 +248,8 @@ export type InteractionErrorCode =
   | "action_conflict"
   | "unauthorized_action"
   | "unknown_target"
+  | "automation_binding_unavailable"
+  | "automation_configuration_unavailable"
   | "producer_unavailable";
 
 export interface EventResultMessage {
@@ -277,6 +279,8 @@ export const EventResultMessageSchema = z
         "action_conflict",
         "unauthorized_action",
         "unknown_target",
+        "automation_binding_unavailable",
+        "automation_configuration_unavailable",
         "producer_unavailable",
       ])
       .optional(),
@@ -293,13 +297,7 @@ export const EventResultMessageSchema = z
   })
   .strict();
 
-export type AutomationRunExecutionStatus =
-  | "running"
-  | "needs_input"
-  | "completed"
-  | "failed"
-  | "unknown"
-  | "timed_out";
+export type AutomationRunExecutionStatus = "running" | "needs_input" | "completed" | "failed" | "unknown" | "timed_out";
 
 export interface AutomationRunStatusMessage {
   messageType: "automation_run_status";
@@ -411,12 +409,7 @@ export interface NotificationMessage {
 // ────────────────────────────────────────────────────────────
 
 export type ProducerMessage =
-  | Frame
-  | AckMessage
-  | EventResultMessage
-  | AutomationRunStatusMessage
-  | ExtensionOfferMessage
-  | NotificationMessage;
+  Frame | AckMessage | EventResultMessage | AutomationRunStatusMessage | ExtensionOfferMessage | NotificationMessage;
 
 export type ConsumerMessage =
   CapabilitiesMessage | InteractionEventMessage | ErrorMessage | RequestKeyframeMessage | ExtensionResponseMessage;

@@ -2,6 +2,7 @@ import {
   createAuthenticationProof,
   GitHubCopilotAgentControllerAuthChallengeSchema,
   GitHubCopilotAgentControllerServer,
+  type GitHubCopilotAgentControllerRunStatus,
 } from "@mrp/automation-adapter";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -37,8 +38,7 @@ test("hosts an authenticated app-and-host controller on the stable relay listene
     }),
   });
   const endpoint =
-    `ws://127.0.0.1:${relay.port}/v1/apps/${scope.appId}` +
-    `/automation-hosts/${scope.hostId}/agent-controller`;
+    `ws://127.0.0.1:${relay.port}/v1/apps/${scope.appId}` + `/automation-hosts/${scope.hostId}/agent-controller`;
   await controller.startEmbedded(endpoint);
   const socket = new WebSocket(endpoint);
   let consumer: WebSocket | undefined;
@@ -60,9 +60,7 @@ test("hosts an authenticated app-and-host controller on the stable relay listene
       ...scope,
     });
     assert.equal(controller.getHealth().status, "authenticated");
-    const statusResponse = await fetch(
-      `http://127.0.0.1:${relay.port}/v1/apps/${scope.appId}/automation-hosts`,
-    );
+    const statusResponse = await fetch(`http://127.0.0.1:${relay.port}/v1/apps/${scope.appId}/automation-hosts`);
     assert.equal(statusResponse.status, 200);
     assert.deepEqual(await statusResponse.json(), {
       hosts: [
@@ -77,7 +75,7 @@ test("hosts an authenticated app-and-host controller on the stable relay listene
     consumer = new WebSocket(
       `ws://127.0.0.1:${relay.port}/v1/apps/${scope.appId}?consumerId=test&sceneId=scene.work-items`,
     );
-    assert.equal((await nextJsonMessage(consumer) as { messageType?: string }).messageType, "ack");
+    assert.equal(((await nextJsonMessage(consumer)) as { messageType?: string }).messageType, "ack");
     const runStatusMessage = nextJsonMessage(consumer);
     socket.send(
       JSON.stringify({
@@ -117,7 +115,7 @@ test("hosts an authenticated app-and-host controller on the stable relay listene
 });
 
 test("stops controller monitoring when a newer owned fragment is published", async () => {
-  let publishRunStatus = () => {};
+  let publishRunStatus: (status: GitHubCopilotAgentControllerRunStatus) => void = () => {};
   const stoppedExecutionSessions: string[] = [];
   const runtime = createMrpServerRuntime({
     stateStore: new InMemoryRelayStateStore(),

@@ -22,6 +22,12 @@ selection, and sanitized results. Packaged startup lists every local profile thr
 profiles and one app's host startup failures are logged and skipped without disabling
 another app or core relay publication and delivery.
 
+Before routing each new automation interaction, the relay reloads that app's validated
+binding set through `AppProfileManager` and atomically replaces only that app's adapter
+bindings. Controller servers and host strategies remain connected. Consumers may also call
+the scoped `POST /v1/apps/<appId>/automation-bindings/reload` fallback; it reloads
+configuration only and never starts an automation.
+
 The adapter maps `(appId, producerId)` to host ID, automation identifier, and allowed
 actions, then selects the strategy by `(appId, hostId)`. This prevents identical producer or
 host identifiers in different apps from sharing lifecycle authority and permits multiple
@@ -57,9 +63,10 @@ trusted app-profile binding before routing Play.
 The relay must not call ADO, Teams, or another domain API. Unknown ownership, stale sequence,
 unsupported action, conflicting replay, or unavailable producer produces explicit rejection.
 Adapter unit tests cover scoped binding lookup, multiple host instances, payload rejection,
-deduplication, and conflicting replay isolation. Relay runtime tests cover real temporary
-profile loading, real loopback server authentication and command correlation, credential
-validation, and partial-start rollback. Relay WebSocket integration tests cover stale events,
+atomic app-scoped binding replacement, deduplication, and conflicting replay isolation.
+Relay runtime tests cover real temporary profile loading, real loopback server authentication
+and command correlation, credential validation, and partial-start rollback. Relay WebSocket
+integration tests cover stale events, live binding reload, the explicit reload endpoint,
 `mrp.automation.run`, authenticated execution-status fan-out, and later authoritative publication
 (`packages/mrp-automation-adapter/tests/automation-adapter.test.ts`,
 `tests/automation/automation-runtime-manager.test.ts`,

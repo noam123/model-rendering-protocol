@@ -8,6 +8,7 @@ import {
   MrpRenderer,
   filterHiddenFragmentElements,
   isCustomizableOverviewScene,
+  resolveAutomationConfigurationRecovery,
   resolveAutomationRunStatusLabel,
 } from "../../src/renderer/mrp-renderer.js";
 
@@ -16,9 +17,7 @@ test("renders sanitized automation controller status", () => {
     renderToStaticMarkup(
       <AutomationConnectionStatus
         relayStatus="connected"
-        automationHosts={[
-          { hostId: "local-primary", displayName: "Local Controller", status: "authenticated" },
-        ]}
+        automationHosts={[{ hostId: "local-primary", displayName: "Local Controller", status: "authenticated" }]}
       />,
     ),
     />Local Controller<\/span>/,
@@ -27,9 +26,7 @@ test("renders sanitized automation controller status", () => {
     renderToStaticMarkup(
       <AutomationConnectionStatus
         relayStatus="connected"
-        automationHosts={[
-          { hostId: "copilot-primary", displayName: "GHCP Controller", status: "disconnected" },
-        ]}
+        automationHosts={[{ hostId: "copilot-primary", displayName: "GHCP Controller", status: "disconnected" }]}
       />,
     ),
     /mrp-automation-status--disconnected.*GHCP Controller disconnected/,
@@ -38,9 +35,7 @@ test("renders sanitized automation controller status", () => {
     renderToStaticMarkup(
       <AutomationConnectionStatus
         relayStatus="connecting"
-        automationHosts={[
-          { hostId: "copilot-primary", displayName: "GHCP Controller", status: "authenticated" },
-        ]}
+        automationHosts={[{ hostId: "copilot-primary", displayName: "GHCP Controller", status: "authenticated" }]}
       />,
     ),
     /Relay connecting/,
@@ -118,6 +113,65 @@ test("renders labeled scene tabs in app-profile order", () => {
   assert.ok(markup.indexOf("Overview") < markup.indexOf("Work Items"));
   assert.match(markup, /aria-label="App scenes"/);
   assert.match(markup, /class="mrp-scene-pane"/);
+});
+
+test("shows automation activity on the corresponding scene tab", () => {
+  const overviewFragment: SceneFragmentDescriptor = {
+    fragmentId: "flight-control-summary",
+    producerId: "workflow.flight-control",
+    label: "Flight Control",
+    elementIds: [],
+    version: 4,
+    lastPublishedAt: "2026-12-22T07:40:00.000Z",
+  };
+  const detailFragment = { ...overviewFragment, fragmentId: "flight-control-detail" };
+  const markup = renderToStaticMarkup(
+    <MrpRenderer
+      appId="dev-cockpit"
+      primarySceneId="scene.overview"
+      sceneIds={["scene.overview", "scene.flight-control"]}
+      scenes={[
+        {
+          sceneId: "scene.overview",
+          label: "Cockpit",
+          updatedAt: null,
+          sequence: 1,
+          elements: [],
+          fragments: [overviewFragment],
+          layout: { type: "stack" },
+        },
+        {
+          sceneId: "scene.flight-control",
+          label: "Flight Control",
+          updatedAt: null,
+          sequence: 2,
+          elements: [],
+          fragments: [detailFragment],
+          layout: { type: "stack" },
+        },
+      ]}
+      automationRuns={[
+        {
+          messageType: "automation_run_status",
+          eventId: "event-flight-control",
+          appId: "dev-cockpit",
+          sceneId: "scene.overview",
+          fragmentId: overviewFragment.fragmentId,
+          producerId: "workflow.flight-control",
+          targetVersion: 4,
+          runId: "run-flight-control",
+          executionSessionId: "execution-flight-control",
+          executionStatus: "running",
+          observedAt: "2026-12-22T07:45:00.000Z",
+          publicationStatus: "awaiting",
+        },
+      ]}
+    />,
+  );
+
+  assert.match(markup, /class="mrp-navigation__tab--busy"[^>]*aria-label="Flight Control, automation running"/);
+  assert.match(markup, /mrp-navigation__busy-indicator/);
+  assert.doesNotMatch(markup, /aria-label="Cockpit, automation running"/);
 });
 
 test("makes an overview widget clickable when the same producer owns one detail scene", () => {
@@ -437,7 +491,7 @@ test("reports a missing publication after the bounded timeout", () => {
   assert.doesNotMatch(markup, /mrp-fragment-run__spinner/);
 });
 
-test("shows a producer-reported MRP error as a received terminal update", () => {
+test("shows a producer-reported error as a received terminal update", () => {
   const fragment = {
     ...teamsOverviewFragment,
     status: { state: "error" as const, message: "Publication data unavailable" },
@@ -479,7 +533,7 @@ test("shows a producer-reported MRP error as a received terminal update", () => 
     />,
   );
 
-  assert.match(markup, />MRP reported error<\/span>/);
+  assert.match(markup, />Producer reported error<\/span>/);
   assert.match(markup, /aria-label="Run Teams automation"/);
 });
 
@@ -496,4 +550,34 @@ test("renders a dismissible interaction error notice", () => {
   assert.match(markup, /The relay is unavailable\. The interaction was not submitted\./);
   assert.match(markup, /aria-label="Dismiss Teams interaction error"/);
   assert.match(markup, /title="Dismiss"/);
+});
+
+test("renders reload recovery only for automation configuration failures", () => {
+  const recoveryAction = resolveAutomationConfigurationRecovery(
+    {
+      message: "No automation binding is configured for this producer.",
+      reasonCode: "automation_binding_unavailable",
+    },
+    () => undefined,
+  );
+  const markup = renderToStaticMarkup(
+    <InteractionErrorNotice
+      fragment={teamsOverviewFragment}
+      message="No automation binding is configured for this producer."
+      onDismiss={() => undefined}
+      recoveryAction={recoveryAction}
+    />,
+  );
+
+  assert.match(markup, />Reload Automation Configuration<\/button>/);
+  assert.equal(
+    resolveAutomationConfigurationRecovery(
+      {
+        message: "The producer binding does not allow this action.",
+        reasonCode: "unauthorized_action",
+      },
+      () => undefined,
+    ),
+    undefined,
+  );
 });

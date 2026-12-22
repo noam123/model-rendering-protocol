@@ -56,6 +56,34 @@ export class AutomationAdapter {
     }
   }
 
+  /** Atomically replaces every binding owned by one app while preserving other app runtimes. */
+  public setBindingsForApp(appId: string, bindings: ProducerAutomationBinding[]): void {
+    const replacements = new Map<string, ProducerAutomationBinding>();
+    for (const binding of bindings) {
+      if (binding.appId !== appId) {
+        throw new Error(`automation binding for app '${binding.appId}' cannot replace bindings for '${appId}'`);
+      }
+      const key = scopedKey(binding.appId, binding.producerId);
+      if (replacements.has(key)) {
+        throw new Error(`duplicate automation binding for app '${binding.appId}' and producer '${binding.producerId}'`);
+      }
+      replacements.set(key, binding);
+    }
+
+    for (const [key, binding] of this.producerAutomationBindings) {
+      if (binding.appId === appId) {
+        this.producerAutomationBindings.delete(key);
+      }
+    }
+    for (const [key, binding] of replacements) {
+      this.producerAutomationBindings.set(key, binding);
+    }
+  }
+
+  public hasBinding(appId: string, producerId: string): boolean {
+    return this.producerAutomationBindings.has(scopedKey(appId, producerId));
+  }
+
   public getResult(event: InteractionEventMessage): Promise<EventResultMessage> | undefined {
     const existing = this.automationResults.get(scopedKey(event.appId, event.eventId));
     if (!existing) {
@@ -102,7 +130,11 @@ export class AutomationAdapter {
     }
     const binding = this.producerAutomationBindings.get(scopedKey(event.appId, producerId));
     if (!binding) {
-      return rejected(event.eventId, "producer_unavailable", "No automation binding is configured for this producer.");
+      return rejected(
+        event.eventId,
+        "automation_binding_unavailable",
+        "No automation binding is configured for this producer.",
+      );
     }
     if (!binding.allowedActions.includes(event.action)) {
       return rejected(event.eventId, "unauthorized_action", "The producer binding does not allow this action.");

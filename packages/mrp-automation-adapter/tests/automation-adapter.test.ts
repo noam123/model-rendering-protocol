@@ -63,6 +63,10 @@ test("routes one saved automation run and deduplicates the event", async () => {
     ],
     [
       createGitHubCopilotStrategy((command) => {
+        assert.equal(command.type, "run_automation");
+        if (command.type !== "run_automation") {
+          return;
+        }
         requests.push({
           producerId: command.producerId,
           automationId: command.automationId,
@@ -104,7 +108,7 @@ test("routes one saved automation run and deduplicates the event", async () => {
 test("rejects unbound producers and invalid payloads", async () => {
   const adapter = new AutomationAdapter([], []);
   const unbound = await adapter.route({ event: runEvent(), producerId: "workflow.work-items" });
-  assert.equal(unbound.reasonCode, "producer_unavailable");
+  assert.equal(unbound.reasonCode, "automation_binding_unavailable");
 
   const configured = new AutomationAdapter(
     [
@@ -123,6 +127,26 @@ test("rejects unbound producers and invalid payloads", async () => {
     producerId: "workflow.work-items",
   });
   assert.equal(invalid.reasonCode, "invalid_action_payload");
+});
+
+test("replaces one app's bindings without disturbing other app bindings", async () => {
+  const adapter = new AutomationAdapter([], [createGitHubCopilotStrategy()]);
+  adapter.setBindingsForApp("app-1", [
+    {
+      appId: "app-1",
+      producerId: "workflow.work-items",
+      hostId: "copilot-primary",
+      automationId: "automation-123",
+      allowedActions: ["mrp.automation.run"],
+    },
+  ]);
+
+  const result = await adapter.route({
+    event: { ...runEvent(), eventId: "event-reloaded" },
+    producerId: "workflow.work-items",
+  });
+
+  assert.equal(result.status, "accepted");
 });
 
 test("isolates identical producer and host identifiers by app", async () => {
@@ -145,8 +169,12 @@ test("isolates identical producer and host identifiers by app", async () => {
       },
     ],
     [
-      createGitHubCopilotStrategy((command) => automationIds.push(command.automationId), "app-1"),
-      createGitHubCopilotStrategy((command) => automationIds.push(command.automationId), "app-2"),
+      createGitHubCopilotStrategy((command) => {
+        if (command.type === "run_automation") automationIds.push(command.automationId);
+      }, "app-1"),
+      createGitHubCopilotStrategy((command) => {
+        if (command.type === "run_automation") automationIds.push(command.automationId);
+      }, "app-2"),
     ],
   );
 

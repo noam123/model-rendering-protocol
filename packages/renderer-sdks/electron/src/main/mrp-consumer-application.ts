@@ -29,6 +29,7 @@ import {
   IPC_LIVE_STATE_UPDATE,
   IPC_REMOVE_SCENE_FRAGMENT,
   IPC_REFRESH_SCENE_FRAGMENT,
+  IPC_RELOAD_AUTOMATION_CONFIGURATION,
   IPC_RESET_APPEARANCE_ICONS,
   IPC_SEND_INTERACTION_EVENT,
   IPC_SET_APPEARANCE_COLOR_SCHEME,
@@ -56,6 +57,7 @@ import {
   writeAppearancePreferences,
 } from "./appearance-settings-utils.js";
 import { resolveExternalHttpUrl } from "./external-link-utils.js";
+import { requestAutomationConfigurationReload } from "./automation-configuration-utils.js";
 import { requestFragmentRefresh } from "./fragment-refresh-utils.js";
 import { InteractionResultTracker } from "./interaction-result-tracker.js";
 import { NodeWebSocketAdapter } from "./node-websocket-adapter.js";
@@ -113,6 +115,9 @@ export class ElectronMrpConsumerApplication {
     ipcMain.handle(IPC_REFRESH_SCENE_FRAGMENT, (_event, request: RefreshSceneFragmentRequest) =>
       requestFragmentRefresh(this.options.connection, request),
     );
+    ipcMain.handle(IPC_RELOAD_AUTOMATION_CONFIGURATION, (_event, producerId: string) =>
+      requestAutomationConfigurationReload(this.options.connection, producerId),
+    );
     ipcMain.handle(IPC_GET_APPEARANCE_SETTINGS, () => this.getAppearanceSettings());
     ipcMain.handle(IPC_SET_APPEARANCE_COLOR_SCHEME, (_event, colorScheme: unknown) =>
       this.setAppearanceColorScheme(colorScheme),
@@ -143,6 +148,7 @@ export class ElectronMrpConsumerApplication {
     ipcMain.removeHandler(IPC_SEND_INTERACTION_EVENT);
     ipcMain.removeHandler(IPC_REMOVE_SCENE_FRAGMENT);
     ipcMain.removeHandler(IPC_REFRESH_SCENE_FRAGMENT);
+    ipcMain.removeHandler(IPC_RELOAD_AUTOMATION_CONFIGURATION);
     ipcMain.removeHandler(IPC_GET_APPEARANCE_SETTINGS);
     ipcMain.removeHandler(IPC_SET_APPEARANCE_COLOR_SCHEME);
     ipcMain.removeHandler(IPC_CHOOSE_APPEARANCE_ICON);
@@ -715,7 +721,6 @@ export class ElectronMrpConsumerApplication {
           console.error("Failed to apply MRP relay frame.", error);
           this.relayClient?.requestKeyframe(appId, message.sceneId, "error");
         }
-
       },
       onSequenceGap: (sceneId, expected, actual) => {
         console.warn(`MRP relay sequence gap for '${sceneId}'; expected ${expected}, received ${actual}.`);

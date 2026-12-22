@@ -278,8 +278,24 @@ button {
 }
 
 .mrp-scene-status--widget {
-  margin: -2px -2px 10px;
-  padding: 8px 9px;
+  gap: 5px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  line-height: 1.35;
+}
+
+.mrp-scene-status--widget.mrp-scene-status--error {
+  background: color-mix(in srgb, var(--mrp-error) 10%, var(--mrp-surface));
+}
+
+.mrp-scene-status--widget .mrp-status-heading strong {
+  font-size: 0.92rem;
+  line-height: 1.3;
+}
+
+.mrp-scene-status--widget .mrp-status-icon {
+  width: 16px;
+  height: 16px;
 }
 
 .mrp-scene-status--dismissible {
@@ -298,12 +314,13 @@ button {
   color: var(--mrp-text);
   border: 1px solid var(--mrp-border);
   border-radius: 6px;
-  background: var(--mrp-surface-subtle);
+  background: transparent;
   cursor: pointer;
 }
 
 .mrp-status-dismiss:hover {
   border-color: currentColor;
+  background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
 .mrp-status-dismiss:focus-visible {
@@ -352,6 +369,12 @@ button {
   font-weight: 700;
 }
 
+.mrp-status-code code {
+  color: var(--mrp-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.92em;
+}
+
 .mrp-scene-status span {
   color: var(--mrp-muted);
   font-size: 12px;
@@ -383,6 +406,22 @@ button {
 .mrp-navigation__tab--unseen {
   color: var(--mrp-text) !important;
   font-weight: 700;
+}
+
+.mrp-navigation__tab--busy {
+  color: var(--mrp-text);
+}
+
+.mrp-navigation__indicators {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.mrp-navigation__busy-indicator {
+  width: 11px;
+  height: 11px;
 }
 
 .mrp-update-indicator {
@@ -623,6 +662,14 @@ button {
   margin-bottom: 8px;
 }
 
+.mrp-widget-toolbar > .mrp-update-indicator {
+  margin-inline-start: auto;
+}
+
+.mrp-widget-toolbar > .mrp-update-indicator + .mrp-widget-toolbar__actions {
+  margin-inline-start: 0;
+}
+
 .mrp-widget-toolbar__actions {
   display: flex;
   align-items: center;
@@ -726,6 +773,29 @@ button {
 .mrp-interaction-error__message {
   min-width: 0;
   line-height: 1.4;
+}
+
+.mrp-interaction-error__content {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.mrp-interaction-error__recovery {
+  justify-self: start;
+  padding: 4px 8px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mrp-interaction-error__recovery:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .mrp-interaction-error__dismiss {

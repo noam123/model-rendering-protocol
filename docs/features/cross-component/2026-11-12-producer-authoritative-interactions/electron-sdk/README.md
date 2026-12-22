@@ -25,19 +25,27 @@ publication label, so clicking Play immediately replaces stale `Update received`
 rather than rendering separate execution and publication rows.
 
 During execution and publication waiting, Play is replaced by a disabled busy indicator while
-the lifecycle label reports the current phase. The accepted launch result seeds `running`
-locally, so the busy state appears immediately even if the controller's first lifecycle
-broadcast races the accepted receipt. A newer authoritative fragment publication immediately
-shows `Update received` and restores Play; a missing publication eventually reports the
-bounded lifecycle timeout as `Update not received`. A received fragment with producer status
-`error` or `degraded` is terminal but is labeled `MRP reported error` or `Update degraded`
-rather than success.
+the lifecycle label reports the current phase. The corresponding scene-navigation tab shows
+the same reduced-motion-safe busy indicator, including while another tab is active. When Play
+is invoked from an overview card, the indicator follows the card's unique producer-owned
+detail scene rather than the overview source scene; ambiguous or absent detail ownership falls
+back to the source scene. The accepted launch result seeds `running` locally, so both busy
+surfaces appear immediately even if the controller's first lifecycle broadcast races the
+accepted receipt. A newer
+authoritative fragment publication immediately shows `Update received` and restores Play; a
+missing publication eventually reports the bounded lifecycle timeout as `Update not
+received`. A received fragment with producer status `error` or `degraded` is terminal but is
+labeled `Producer reported error` or `Update degraded` rather than success.
+When the producer supplies a machine-readable status code, the status banner shows it after
+the human-readable detail for diagnosis and support correlation.
 The 125-second result
 timeout covers the controller's 120-second command contract plus transport allowance.
 Rejection details use a
 theme-aware error surface and include an accessible dismiss control so a transient relay
-failure does not permanently occupy the widget. A later relay frame is the only authoritative
-content update.
+failure does not permanently occupy the widget. Stable binding/configuration failures also
+offer **Reload Automation Configuration**. The action reloads validated relay bindings,
+dismisses the error on success, and never retries Play or starts an automation. A later relay
+frame is the only authoritative content update.
 
 The first producer roundtrip is a fragment-level Play control for `mrp.automation.run`. The
 control appears only when the fragment declares the action. Run acceptance means the host
@@ -69,8 +77,8 @@ The UI must require explicit approval before applying a proposal, identify stale
 and never send arbitrary prompt text in an interaction payload.
 
 Renderer tests prove declaration-gated Play rendering, immediate submission feedback after a
-previous terminal publication, independent execution/publication lifecycle rendering, sanitized controller status, and
-dismissible error feedback
+previous terminal publication, scene-tab busy visibility, independent execution/publication
+lifecycle rendering, sanitized controller status, and dismissible error feedback with binding-reload recovery
 (`packages/renderer-sdks/electron/tests/renderer/mrp-renderer.test.tsx`). Typecheck, build,
 and the complete Electron SDK suite cover the integrated renderer surface. Main-process
 correlation tests cover accepted results, duplicate result suppression, timeout, and

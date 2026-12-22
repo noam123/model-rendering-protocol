@@ -6,6 +6,7 @@ import {
   IPC_LIVE_STATE_UPDATE,
   IPC_REMOVE_SCENE_FRAGMENT,
   IPC_REFRESH_SCENE_FRAGMENT,
+  IPC_RELOAD_AUTOMATION_CONFIGURATION,
   IPC_RESET_APPEARANCE_ICONS,
   IPC_SEND_INTERACTION_EVENT,
   IPC_SET_APPEARANCE_COLOR_SCHEME,
@@ -47,6 +48,9 @@ const api: MrpPreloadApi = {
   },
   async refreshSceneFragment(request: RefreshSceneFragmentRequest) {
     return ipcRenderer.invoke(IPC_REFRESH_SCENE_FRAGMENT, request);
+  },
+  async reloadAutomationConfiguration(producerId: string) {
+    return ipcRenderer.invoke(IPC_RELOAD_AUTOMATION_CONFIGURATION, producerId);
   },
   async getAppearanceSettings() {
     return ipcRenderer.invoke(IPC_GET_APPEARANCE_SETTINGS);

@@ -165,6 +165,12 @@ producer bindings through
 within one app: a later host failure stops prior servers from that app, records a sanitized
 failure, and continues loading unrelated apps.
 
+Bindings are not frozen at relay startup. Before each new automation interaction, the relay
+reloads the requesting app's validated profile bindings and atomically replaces only that
+app's adapter entries. Existing controller servers, authenticated sockets, strategies, and
+other apps remain untouched. A scoped reload endpoint provides an explicit consumer fallback;
+configuration reload never invokes an automation.
+
 ## App-Scoped Controller Configuration
 
 The accepted local configuration source is version 2 of the app profile manifest:
@@ -421,13 +427,26 @@ the host automation has ended; it records only that its MRP publication responsi
 `timed_out` means only that no matching publication arrived within 30 minutes. A producer
 status-only `loading`, `degraded`, or `error` publication may retain last-known elements while
 reporting domain state. The consumer labels those received terminal outcomes separately from
-success. Complete publication silence is reported as `Update not received`; its exact transport
-or producer cause remains unknowable without an out-of-band delivery result.
+success; an error publication is labeled `Producer reported error` so it is not mistaken for
+an MRP transport failure. Complete publication silence is reported as `Update not received`;
+its exact transport or producer cause remains unknowable without an out-of-band delivery
+result.
 
 Real execution cancellation is deferred. `run_workflow` creates an independent workflow
 session and the current host exposes no supported cancellation operation to the controller.
 The consumer therefore shows a disabled busy indicator until the execution/publication
-lifecycle reaches a terminal state.
+lifecycle reaches a terminal state. The same MRP-observed lifecycle state drives a busy
+indicator on the corresponding scene-navigation tab so activity remains visible while another
+scene is selected. An overview-originated run keeps its source widget busy but resolves the tab
+indicator through the existing unique producer-to-detail-scene mapping; when that mapping is
+missing or ambiguous, the source scene remains the safe fallback.
+
+Scheduler-originated runs remain outside that lifecycle boundary. The current GitHub
+Automation surface can read a task only after its task identifier is known; it does not expose
+a reliable automation-to-active-task feed for scheduled launches. MRP therefore does not
+infer scheduler activity from session listings and cannot prevent a manual MRP launch from
+overlapping an otherwise invisible scheduled run. Host-native observation remains deferred
+until the host provides an authoritative subscription or active-run query.
 
 The Electron consumer keeps an interaction pending for 125 seconds, covering the controller's
 120-second command lifetime plus transport allowance. While pending, Play shows a spinner and

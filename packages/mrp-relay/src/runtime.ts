@@ -22,6 +22,18 @@ export function createMrpServerRuntime(options: CreateMrpServerRuntimeOptions): 
     options.automationBindings || options.automationStrategies
       ? new AutomationAdapter(options.automationBindings ?? [], options.automationStrategies ?? [])
       : undefined;
+  const automationBindingLoader = options.automationBindingLoader;
+  const reloadAutomationBindings =
+    automationAdapter && automationBindingLoader
+      ? async (appId: string, producerId?: string): Promise<{ bindingCount: number; bindingConfigured?: boolean }> => {
+          const bindings = await automationBindingLoader(appId);
+          automationAdapter.setBindingsForApp(appId, bindings);
+          return {
+            bindingCount: bindings.length,
+            ...(producerId ? { bindingConfigured: automationAdapter.hasBinding(appId, producerId) } : {}),
+          };
+        }
+      : undefined;
   const setup = new SetupOrchestrator(new PresetUiUxDesignerAgent());
   return {
     sessions,
@@ -30,6 +42,7 @@ export function createMrpServerRuntime(options: CreateMrpServerRuntimeOptions): 
     handlers,
     ...(pendingPublications ? { pendingPublications } : {}),
     ...(automationAdapter ? { automationAdapter } : {}),
+    ...(reloadAutomationBindings ? { reloadAutomationBindings } : {}),
     setup,
   };
 }

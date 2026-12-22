@@ -6,7 +6,7 @@ import {
   type AutomationHostStrategy,
   type ProducerAutomationBinding,
 } from "@mrp/automation-adapter";
-import { AppProfileManager } from "@mrp/app-manager";
+import { AppProfileManager, type AppProfile } from "@mrp/app-manager";
 import { resolveOsCredential } from "@mrp/credential-store";
 import { AutomationRuntimeError } from "../errors/automation/automation-runtime-error.js";
 import type {
@@ -97,6 +97,12 @@ export class AutomationRuntimeManager {
     }
   }
 
+  /** Reloads validated app-scoped bindings without restarting controller connections. */
+  public async loadBindings(appId: string): Promise<ProducerAutomationBinding[]> {
+    const { profile } = await this.appProfileManager.resolveAppProfile(appId);
+    return mapProfileBindings(profile);
+  }
+
   private async stopControllerServers(): Promise<unknown[]> {
     const servers = this.controllerServers.reverse();
     this.controllerServers = [];
@@ -106,10 +112,7 @@ export class AutomationRuntimeManager {
   private async startProfile(
     appId: string,
     controllerEndpointBaseUrl?: string,
-  ): Promise<
-    | { runtime: Omit<StartedAutomationRuntime, "failures"> }
-    | { failure: AutomationRuntimeStartupFailure }
-  > {
+  ): Promise<{ runtime: Omit<StartedAutomationRuntime, "failures"> } | { failure: AutomationRuntimeStartupFailure }> {
     const profileServers: AutomationControllerServer[] = [];
     const bindings: ProducerAutomationBinding[] = [];
     const strategies: AutomationHostStrategy[] = [];
@@ -190,15 +193,7 @@ export class AutomationRuntimeManager {
         });
       }
 
-      bindings.push(
-        ...profile.automation.bindings.map((binding) => ({
-          appId: profile.appId,
-          producerId: binding.producerId,
-          hostId: binding.hostId,
-          automationId: binding.automationId,
-          allowedActions: [...binding.allowedActions],
-        })),
-      );
+      bindings.push(...mapProfileBindings(profile));
       this.controllerServers.push(...profileServers);
       return { runtime: { bindings, strategies, hosts, controllerRoutes } };
     } catch (error) {
@@ -231,6 +226,16 @@ export class AutomationRuntimeManager {
   }
 }
 
+function mapProfileBindings(profile: AppProfile): ProducerAutomationBinding[] {
+  return (profile.automation?.bindings ?? []).map((binding) => ({
+    appId: profile.appId,
+    producerId: binding.producerId,
+    hostId: binding.hostId,
+    automationId: binding.automationId,
+    allowedActions: [...binding.allowedActions],
+  }));
+}
+
 function createStableControllerEndpoint(baseUrl: string, appId: string, hostId: string): string {
   const url = new URL(baseUrl);
   if (
@@ -249,7 +254,6 @@ function createStableControllerEndpoint(baseUrl: string, appId: string, hostId: 
     );
   }
   url.pathname =
-    `/v1/apps/${encodeURIComponent(appId)}` +
-    `/automation-hosts/${encodeURIComponent(hostId)}/agent-controller`;
+    `/v1/apps/${encodeURIComponent(appId)}` + `/automation-hosts/${encodeURIComponent(hostId)}/agent-controller`;
   return url.href;
 }

@@ -15,11 +15,14 @@ output is a sanitized MRP `event_result`.
 The package implements:
 
 - binding lookup from `(appId, producerId)` to host instance and automation ID;
+- atomic replacement of one app's validated binding set without disturbing other apps or
+  controller strategies;
 - binding action allow-list enforcement;
 - strict `mrp.automation.run` payload validation;
 - interaction-identity deduplication and conflicting `eventId` rejection;
 - host strategy selection by `(appId, hostId)`;
 - accepted run receipts and sanitized host-unavailable failures;
+- a distinct `automation_binding_unavailable` result for recoverable configuration failures;
 - a GitHub Copilot strategy over a typed command executor and per-execution command factory;
 - a typed GitHub Copilot command that translates only the saved-automation launch operation;
 - strict version 1 Copilot authentication, command, and correlated receipt schemas;

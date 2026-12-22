@@ -72,6 +72,10 @@ test("loads a temporary app profile and routes Play through its controller runti
         producerId: "workflow.work-items",
       });
       const command = GitHubCopilotAgentControllerCommandEnvelopeSchema.parse(await commandMessage);
+      assert.equal(command.command.type, "run_automation");
+      if (command.command.type !== "run_automation") {
+        assert.fail("Expected a run_automation command.");
+      }
       assert.equal(command.command.automationId, "work-items");
 
       socket.send(
@@ -241,11 +245,7 @@ test("composes stable app-and-host controller routes on the relay origin", async
   }
 });
 
-async function configureApp(
-  appProfileManager: AppProfileManager,
-  appId: string,
-  hostIds: string[],
-): Promise<void> {
+async function configureApp(appProfileManager: AppProfileManager, appId: string, hostIds: string[]): Promise<void> {
   await appProfileManager.createAppProfile({ appId, displayName: "Work" });
   for (const [index, hostId] of hostIds.entries()) {
     await appProfileManager.upsertAutomationHost({
@@ -255,9 +255,7 @@ async function configureApp(
         type: "github-copilot-app",
         agentController: {
           agentControllerSessionId:
-            index === 0
-              ? "875f7e6d-5efa-4a3f-8dcc-03af0a81518d"
-              : "50cb329e-20b0-4dcb-b9df-3fce56bf5e63",
+            index === 0 ? "875f7e6d-5efa-4a3f-8dcc-03af0a81518d" : "50cb329e-20b0-4dcb-b9df-3fce56bf5e63",
           extensionId: "mrp-github-copilot-agent-controller",
           credentialRef: `os-credential://mrp/${appId}/${hostId}`,
         },

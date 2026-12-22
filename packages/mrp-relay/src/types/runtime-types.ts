@@ -13,6 +13,7 @@ export interface CreateMrpServerRuntimeOptions {
   publicationOutbox?: PublicationOutbox;
   automationBindings?: ProducerAutomationBinding[];
   automationStrategies?: AutomationHostStrategy[];
+  automationBindingLoader?: (appId: string) => Promise<ProducerAutomationBinding[]>;
 }
 
 /** Stateful services composed into one MRP server runtime. */
@@ -23,5 +24,12 @@ export interface MrpServerRuntime {
   handlers: ToolHandlers;
   pendingPublications?: PendingPublicationProcessor;
   automationAdapter?: AutomationAdapter;
+  reloadAutomationBindings?: (
+    appId: string,
+    producerId?: string,
+  ) => Promise<{
+    bindingCount: number;
+    bindingConfigured?: boolean;
+  }>;
   setup: SetupOrchestrator;
 }

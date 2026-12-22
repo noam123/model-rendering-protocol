@@ -74,6 +74,10 @@ test("routes fragment Play to the bound automation and returns authoritative pub
         new AgentControllerCommandExecutor(
           {
             async sendCommand(command) {
+              assert.equal(command.type, "run_automation");
+              if (command.type !== "run_automation") {
+                assert.fail("Expected a run_automation command.");
+              }
               automationIds.push(command.automationId);
               return {
                 protocolVersion: 1,
@@ -94,6 +98,85 @@ test("routes fragment Play to the bound automation and returns authoritative pub
         ),
       ),
     ],
+  });
+
+  test("reloads app bindings before routing and exposes an explicit reload fallback", async () => {
+    const automationIds: string[] = [];
+    let reloadCount = 0;
+    const binding = {
+      appId: "dev-cockpit",
+      producerId: "workflow.work-items",
+      hostId: "copilot-primary",
+      automationId: "automation-reloaded",
+      allowedActions: ["mrp.automation.run"],
+    };
+    const runtime = createMrpServerRuntime({
+      stateStore: new InMemoryRelayStateStore(),
+      automationBindings: [],
+      automationStrategies: [
+        {
+          appId: "dev-cockpit",
+          hostId: "copilot-primary",
+          async runAutomation(request) {
+            automationIds.push(request.automationId);
+            return {
+              runId: "run-reloaded",
+              executionSessionId: "execution-reloaded",
+            };
+          },
+        },
+      ],
+      automationBindingLoader: async () => {
+        reloadCount += 1;
+        return [binding];
+      },
+    });
+    const relay = await startMrpRelayServer({ host: "127.0.0.1", port: 0, runtime });
+
+    try {
+      const reloadResponse = await fetch(
+        `http://${relay.host}:${relay.port}/v1/apps/dev-cockpit/automation-bindings/reload` +
+          `?producerId=${encodeURIComponent("workflow.work-items")}`,
+        { method: "POST" },
+      );
+      assert.equal(reloadResponse.status, 200);
+      assert.deepEqual(await reloadResponse.json(), {
+        status: "reloaded",
+        appId: "dev-cockpit",
+        bindingCount: 1,
+        bindingConfigured: true,
+      });
+
+      await runtime.handlers.mrpUpsertSceneFragment(initialPublication);
+      const socket = new WebSocket(
+        `ws://${relay.host}:${relay.port}/v1/apps/dev-cockpit?sceneId=${encodeURIComponent("scene.automations")}`,
+      );
+      try {
+        const [, frameMessage] = await nextMessages(socket, 2);
+        const frame = frameMessage as unknown as KeyFrame;
+        socket.send(
+          JSON.stringify({
+            messageType: "interaction_event",
+            eventId: "event-reloaded",
+            appId: "dev-cockpit",
+            sceneId: "scene.automations",
+            fragmentId: "work-items",
+            action: "mrp.automation.run",
+            baseSequence: frame.sequence,
+            payload: { reason: "manual" },
+            timestamp: new Date().toISOString(),
+          }),
+        );
+        const result = (await nextMessage(socket)) as unknown as EventResultMessage;
+        assert.equal(result.status, "accepted");
+        assert.deepEqual(automationIds, ["automation-reloaded"]);
+        assert.equal(reloadCount, 2);
+      } finally {
+        socket.close();
+      }
+    } finally {
+      await relay.close();
+    }
   });
   const relay = await startMrpRelayServer({ host: "127.0.0.1", port: 0, runtime });
 

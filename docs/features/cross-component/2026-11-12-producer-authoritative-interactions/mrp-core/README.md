@@ -21,7 +21,8 @@ Implemented Play changes include:
 
 - fragment-level interaction declarations and a fragment target in interaction events;
 - the constrained well-known `mrp.automation.run` action;
-- strict event/result parsing and exactly-one-target validation; and
+- strict event/result parsing, exactly-one-target validation, and stable automation binding
+  or configuration failure codes; and
 - browser-safe access to the interaction constant through `@mrp/core/interactions`.
 
 Planned core changes add:

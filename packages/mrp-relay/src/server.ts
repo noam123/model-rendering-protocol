@@ -121,8 +121,10 @@ export async function startMrpRelayServer(options: MrpRelayServerOptions) {
       );
       const inventoryMatch = /^\/v1\/apps\/([^/]+)\/fragments$/.exec(url.pathname);
       const automationHostStatusMatch = /^\/v1\/apps\/([^/]+)\/automation-hosts$/.exec(url.pathname);
+      const automationBindingReloadMatch = /^\/v1\/apps\/([^/]+)\/automation-bindings\/reload$/.exec(url.pathname);
       const isFragmentInventory = request.method === "GET" && inventoryMatch;
       const isAutomationHostStatus = request.method === "GET" && automationHostStatusMatch;
+      const isAutomationBindingReload = request.method === "POST" && automationBindingReloadMatch;
       const isFragmentDelete = request.method === "DELETE" && fragmentMatch;
       const toolMatch = /^\/tools\/([^/]+)$/.exec(url.pathname);
       const isFragmentUpsert = request.method === "PUT" && fragmentMatch;
@@ -135,6 +137,7 @@ export async function startMrpRelayServer(options: MrpRelayServerOptions) {
       if (
         !isFragmentInventory &&
         !isAutomationHostStatus &&
+        !isAutomationBindingReload &&
         !isFragmentDelete &&
         !isFragmentUpsert &&
         !isFragmentRefresh &&
@@ -186,6 +189,30 @@ export async function startMrpRelayServer(options: MrpRelayServerOptions) {
               ...route.getHealth(),
             })),
         });
+        return;
+      }
+
+      if (isAutomationBindingReload) {
+        if (!runtime.reloadAutomationBindings) {
+          sendJson(response, 503, { error: "automation_configuration_reload_unavailable" });
+          return;
+        }
+        const appId = decodeURIComponent(automationBindingReloadMatch[1] ?? "");
+        const producerId = url.searchParams.get("producerId") ?? undefined;
+        if (producerId !== undefined && (producerId.length === 0 || producerId.length > 256)) {
+          sendJson(response, 400, { error: "invalid_producer_id" });
+          return;
+        }
+        try {
+          const reloadResult = await runtime.reloadAutomationBindings(appId, producerId);
+          sendJson(response, 200, {
+            status: "reloaded",
+            appId,
+            ...reloadResult,
+          });
+        } catch {
+          sendJson(response, 503, { error: "automation_configuration_reload_failed" });
+        }
         return;
       }
 
@@ -295,8 +322,9 @@ export async function startMrpRelayServer(options: MrpRelayServerOptions) {
 
   server.on("upgrade", (request, socket, head) => {
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? host}`);
-    const automationControllerMatch =
-      /^\/v1\/apps\/([^/]+)\/automation-hosts\/([^/]+)\/agent-controller$/.exec(url.pathname);
+    const automationControllerMatch = /^\/v1\/apps\/([^/]+)\/automation-hosts\/([^/]+)\/agent-controller$/.exec(
+      url.pathname,
+    );
     if (automationControllerMatch) {
       if (url.search || url.hash || !isLoopbackAddress(request.socket.remoteAddress)) {
         socket.destroy();
@@ -415,7 +443,16 @@ export async function startMrpRelayServer(options: MrpRelayServerOptions) {
                   "The scene changed before the interaction was submitted.",
                 );
               } else {
-                result = await runtime.automationAdapter.route(routeRequest);
+                try {
+                  await runtime.reloadAutomationBindings?.(appId, target.producerId);
+                  result = await runtime.automationAdapter.route(routeRequest);
+                } catch {
+                  result = rejectedInteraction(
+                    event.eventId,
+                    "automation_configuration_unavailable",
+                    "Automation configuration could not be reloaded.",
+                  );
+                }
               }
             }
             webSocket.send(JSON.stringify(result));

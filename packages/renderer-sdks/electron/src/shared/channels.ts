@@ -3,6 +3,7 @@ export const IPC_LIVE_STATE_UPDATE = "mrp:live-state-update";
 export const IPC_SEND_INTERACTION_EVENT = "mrp:send-interaction-event";
 export const IPC_REMOVE_SCENE_FRAGMENT = "mrp:remove-scene-fragment";
 export const IPC_REFRESH_SCENE_FRAGMENT = "mrp:refresh-scene-fragment";
+export const IPC_RELOAD_AUTOMATION_CONFIGURATION = "mrp:reload-automation-configuration";
 export const IPC_GET_APPEARANCE_SETTINGS = "mrp:get-appearance-settings";
 export const IPC_SET_APPEARANCE_COLOR_SCHEME = "mrp:set-appearance-color-scheme";
 export const IPC_CHOOSE_APPEARANCE_ICON = "mrp:choose-appearance-icon";

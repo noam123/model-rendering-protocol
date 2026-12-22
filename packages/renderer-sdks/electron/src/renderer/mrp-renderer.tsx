@@ -29,6 +29,7 @@ import { collectUpdatedProducerIds, producerIdsForScene, resolveFragmentSceneId 
 import type { FragmentGridPlacement } from "../types/fragment-grid-layout-types.js";
 import type {
   MrpAutomationHostStatus,
+  MrpConsumerActionResult,
   MrpConsumerAppearanceUpdateResult,
   MrpConsumerAutomationRunStatus,
   MrpConsumerColorScheme,
@@ -40,6 +41,40 @@ const HIDDEN_FRAGMENT_STORAGE_PREFIX = "mrp.hiddenFragments.";
 const FRAGMENT_GRID_STORAGE_PREFIX = "mrp.fragmentGrid.";
 const FRAGMENT_GRID_HINT_STORAGE_PREFIX = "mrp.fragmentGridHintDismissed.";
 const GRID_GAP = 12;
+
+interface InteractionErrorState {
+  message: string;
+  reasonCode?: MrpConsumerActionResult["reasonCode"];
+  recoveryPending?: boolean;
+}
+
+interface AutomationRunPhase {
+  phase: "submitting" | "accepted";
+  tabSceneId: string;
+}
+
+export function resolveAutomationConfigurationRecovery(
+  error: InteractionErrorState,
+  onClick: () => void,
+):
+  | {
+      label: string;
+      pending: boolean;
+      onClick: () => void;
+    }
+  | undefined {
+  if (
+    error.reasonCode !== "automation_binding_unavailable" &&
+    error.reasonCode !== "automation_configuration_unavailable"
+  ) {
+    return undefined;
+  }
+  return {
+    label: "Reload Automation Configuration",
+    pending: error.recoveryPending === true,
+    onClick,
+  };
+}
 const COLOR_MODE_CHOICES = [
   {
     value: "light",
@@ -187,6 +222,11 @@ function OperationalStatusBanner({
         </span>
       ) : null}
       {status.detail ? <span>{status.detail}</span> : null}
+      {status.code ? (
+        <span className="mrp-status-code">
+          Code: <code>{status.code}</code>
+        </span>
+      ) : null}
       {onDismiss ? (
         <button
           type="button"
@@ -211,14 +251,34 @@ export function InteractionErrorNotice({
   fragment,
   message,
   onDismiss,
+  recoveryAction,
 }: {
   fragment: SceneFragmentDescriptor;
   message: string;
   onDismiss: () => void;
+  recoveryAction?:
+    | {
+        label: string;
+        pending: boolean;
+        onClick: () => void;
+      }
+    | undefined;
 }) {
   return (
     <div className="mrp-interaction-error" role="alert">
-      <span className="mrp-interaction-error__message">{message}</span>
+      <div className="mrp-interaction-error__content">
+        <span className="mrp-interaction-error__message">{message}</span>
+        {recoveryAction ? (
+          <button
+            type="button"
+            className="mrp-interaction-error__recovery"
+            disabled={recoveryAction.pending}
+            onClick={recoveryAction.onClick}
+          >
+            {recoveryAction.pending ? "Reloading..." : recoveryAction.label}
+          </button>
+        ) : null}
+      </div>
       <button
         type="button"
         className="mrp-interaction-error__dismiss"
@@ -254,22 +314,16 @@ export function AutomationConnectionStatus({
   const label =
     state === "connected"
       ? authenticatedHosts.length === 1
-        ? singleHost?.displayName ?? "Automation controller"
+        ? (singleHost?.displayName ?? "Automation controller")
         : `${authenticatedHosts.length} automation controllers`
       : state === "connecting"
         ? "Relay connecting"
         : state === "disconnected"
           ? `${singleHost?.displayName ?? "Automation controller"} disconnected`
           : "Automation controller unavailable";
-  const hostSummary = automationHosts
-    .map((host) => `${host.displayName} (${host.hostId}): ${host.status}`)
-    .join(", ");
+  const hostSummary = automationHosts.map((host) => `${host.displayName} (${host.hostId}): ${host.status}`).join(", ");
   return (
-    <span
-      className={`mrp-automation-status mrp-automation-status--${state}`}
-      role="status"
-      title={hostSummary || label}
-    >
+    <span className={`mrp-automation-status mrp-automation-status--${state}`} role="status" title={hostSummary || label}>
       <span className="mrp-automation-status__dot" aria-hidden="true" />
       {label}
     </span>
@@ -331,7 +385,7 @@ export function resolveAutomationRunStatusLabel(
   if (runStatus.publicationStatus === "updated") {
     switch (publishedFragmentState) {
       case "error":
-        return "MRP reported error";
+        return "Producer reported error";
       case "degraded":
         return "Update degraded";
       default:
@@ -345,6 +399,32 @@ export function resolveAutomationRunStatusLabel(
     return "Awaiting update";
   }
   return formatExecutionStatus(runStatus.executionStatus);
+}
+
+export function isAutomationRunPending(runStatus: MrpConsumerAutomationRunStatus): boolean {
+  return (
+    runStatus.publicationStatus !== "updated" &&
+    (["running", "needs_input", "unknown"].includes(runStatus.executionStatus) ||
+      (runStatus.executionStatus === "completed" && runStatus.publicationStatus === "awaiting"))
+  );
+}
+
+export function resolveAutomationRunTabSceneId(
+  runStatus: MrpConsumerAutomationRunStatus,
+  scenes: Parameters<typeof resolveFragmentSceneId>[1],
+  primarySceneId: string | null,
+): string {
+  if (runStatus.sceneId !== primarySceneId) {
+    return runStatus.sceneId;
+  }
+  const sourceFragment = scenes
+    .find((scene) => scene.sceneId === runStatus.sceneId)
+    ?.fragments?.find(
+      (fragment) => fragment.fragmentId === runStatus.fragmentId && fragment.producerId === runStatus.producerId,
+    );
+  return sourceFragment
+    ? (resolveFragmentSceneId(sourceFragment, scenes, primarySceneId) ?? runStatus.sceneId)
+    : runStatus.sceneId;
 }
 
 export function filterHiddenFragmentElements(
@@ -416,15 +496,11 @@ export function MrpRenderer({
   const status = activeScene?.status;
   const [hiddenFragmentIds, setHiddenFragmentIds] = useState<Set<string>>(() => loadHiddenFragmentIds(appId, sceneId));
   const [managedFragment, setManagedFragment] = useState<SceneFragmentDescriptor | null>(null);
-  const [automationRunPhases, setAutomationRunPhases] = useState<
-    Map<string, "submitting" | "accepted">
-  >(
+  const [automationRunPhases, setAutomationRunPhases] = useState<Map<string, AutomationRunPhase>>(new Map());
+  const [optimisticAutomationRuns, setOptimisticAutomationRuns] = useState<Map<string, MrpConsumerAutomationRunStatus>>(
     new Map(),
   );
-  const [optimisticAutomationRuns, setOptimisticAutomationRuns] = useState<
-    Map<string, MrpConsumerAutomationRunStatus>
-  >(new Map());
-  const [interactionErrors, setInteractionErrors] = useState<Map<string, string>>(new Map());
+  const [interactionErrors, setInteractionErrors] = useState<Map<string, InteractionErrorState>>(new Map());
   const [showHiddenFragments, setShowHiddenFragments] = useState(false);
   const [removalError, setRemovalError] = useState<string | null>(null);
   const [appearanceSettings, setAppearanceSettings] = useState<Awaited<
@@ -450,6 +526,20 @@ export function MrpRenderer({
   } | null>(null);
   const fragmentGridRef = useRef<HTMLDivElement>(null);
   const suppressCardActivationRef = useRef(false);
+  const effectiveAutomationRuns = new Map(
+    [...optimisticAutomationRuns.values()].map((run) => [run.eventId, run] as const),
+  );
+  for (const run of automationRuns) {
+    effectiveAutomationRuns.set(run.eventId, run);
+  }
+  const busyAutomationSceneIds = new Set(
+    [...effectiveAutomationRuns.values()]
+      .filter(isAutomationRunPending)
+      .map((run) => resolveAutomationRunTabSceneId(run, scenes, primarySceneId)),
+  );
+  for (const runPhase of automationRunPhases.values()) {
+    busyAutomationSceneIds.add(runPhase.tabSceneId);
+  }
 
   useEffect(() => {
     const { currentVersions, updatedProducerIds } = collectUpdatedProducerIds(
@@ -636,6 +726,39 @@ export function MrpRenderer({
     setInteractionErrors((current) => {
       const next = new Map(current);
       next.delete(fragmentId);
+      return next;
+    });
+  }
+
+  async function reloadAutomationConfiguration(fragment: SceneFragmentDescriptor): Promise<void> {
+    const fragmentId = fragment.fragmentId;
+    setInteractionErrors((current) => {
+      const error = current.get(fragmentId);
+      return error ? new Map(current).set(fragmentId, { ...error, recoveryPending: true }) : current;
+    });
+    const result = await window.mrp.reloadAutomationConfiguration(fragment.producerId);
+    setInteractionErrors((current) => {
+      const next = new Map(current);
+      if (result.status === "accepted" && result.bindingConfigured !== false) {
+        next.delete(fragmentId);
+      } else {
+        const error = next.get(fragmentId);
+        if (error) {
+          next.set(
+            fragmentId,
+            result.status === "accepted"
+              ? {
+                  message: "No automation binding exists in the app profile for this producer.",
+                  recoveryPending: false,
+                }
+              : {
+                  ...error,
+                  message: result.detail ?? "Automation configuration could not be reloaded.",
+                  recoveryPending: false,
+                },
+          );
+        }
+      }
       return next;
     });
   }
@@ -854,7 +977,8 @@ export function MrpRenderer({
     if (!appId || !sceneId || !declaresAutomationRun(fragment) || automationRunPhases.has(fragment.fragmentId)) {
       return;
     }
-    setAutomationRunPhases((current) => new Map(current).set(fragment.fragmentId, "submitting"));
+    const tabSceneId = resolveFragmentSceneId(fragment, scenes, primarySceneId) ?? sceneId;
+    setAutomationRunPhases((current) => new Map(current).set(fragment.fragmentId, { phase: "submitting", tabSceneId }));
     setInteractionErrors((current) => {
       const next = new Map(current);
       next.delete(fragment.fragmentId);
@@ -875,7 +999,10 @@ export function MrpRenderer({
         return next;
       });
       setInteractionErrors((current) =>
-        new Map(current).set(fragment.fragmentId, result.detail ?? "The automation run was rejected."),
+        new Map(current).set(fragment.fragmentId, {
+          message: result.detail ?? "The automation run was rejected.",
+          ...(result.reasonCode ? { reasonCode: result.reasonCode } : {}),
+        }),
       );
       return;
     }
@@ -903,7 +1030,7 @@ export function MrpRenderer({
       });
       return;
     }
-    setAutomationRunPhases((current) => new Map(current).set(fragment.fragmentId, "accepted"));
+    setAutomationRunPhases((current) => new Map(current).set(fragment.fragmentId, { phase: "accepted", tabSceneId }));
     window.setTimeout(() => {
       setAutomationRunPhases((current) => {
         const next = new Map(current);
@@ -914,17 +1041,13 @@ export function MrpRenderer({
   }
 
   function renderFragmentActions(fragment: SceneFragmentDescriptor): JSX.Element {
-    const phase = automationRunPhases.get(fragment.fragmentId);
-    const runStatus = [...automationRuns, ...optimisticAutomationRuns.values()]
+    const phase = automationRunPhases.get(fragment.fragmentId)?.phase;
+    const runStatus = [...effectiveAutomationRuns.values()]
       .filter((run) => run.fragmentId === fragment.fragmentId && run.sceneId === sceneId)
       .sort((left, right) => right.observedAt.localeCompare(left.observedAt))[0];
     const publishedFragmentState = fragment.status?.state;
     const statusLabel = resolveAutomationRunStatusLabel(phase, runStatus, publishedFragmentState);
-    const runIsPending =
-      runStatus !== undefined &&
-      runStatus.publicationStatus !== "updated" &&
-      (["running", "needs_input", "unknown"].includes(runStatus.executionStatus) ||
-        (runStatus.executionStatus === "completed" && runStatus.publicationStatus === "awaiting"));
+    const runIsPending = runStatus !== undefined && isAutomationRunPending(runStatus);
     const showBusyIndicator = phase !== undefined || runIsPending;
     const actionLabel =
       phase === "submitting"
@@ -933,7 +1056,7 @@ export function MrpRenderer({
           ? `${fragment.label} run accepted`
           : runIsPending
             ? `${fragment.label} automation is active`
-          : `Run ${fragment.label} automation`;
+            : `Run ${fragment.label} automation`;
     return (
       <div className="mrp-widget-toolbar__actions">
         {declaresAutomationRun(fragment) ? (
@@ -1013,17 +1136,37 @@ export function MrpRenderer({
                 const hasUnseenUpdate = [...producerIdsForScene(scene)].some((producerId) =>
                   unseenProducerIds.has(producerId),
                 );
+                const hasActiveAutomation = busyAutomationSceneIds.has(configuredSceneId);
+                const sceneLabel = scene?.label ?? configuredSceneId;
+                const tabClassName = [
+                  hasUnseenUpdate ? "mrp-navigation__tab--unseen" : "",
+                  hasActiveAutomation ? "mrp-navigation__tab--busy" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ");
                 return (
                   <button
                     key={configuredSceneId}
                     type="button"
-                    className={hasUnseenUpdate ? "mrp-navigation__tab--unseen" : undefined}
+                    className={tabClassName || undefined}
                     onClick={() => selectScene(configuredSceneId)}
                     aria-current={configuredSceneId === activeSceneId ? "page" : undefined}
+                    aria-label={`${sceneLabel}${hasActiveAutomation ? ", automation running" : ""}${hasUnseenUpdate ? ", new update" : ""}`}
                   >
-                    <span>{scene?.label ?? configuredSceneId}</span>
-                    {hasUnseenUpdate ? (
-                      <span className="mrp-update-indicator" aria-label="New update" title="New update" />
+                    <span>{sceneLabel}</span>
+                    {hasActiveAutomation || hasUnseenUpdate ? (
+                      <span className="mrp-navigation__indicators">
+                        {hasActiveAutomation ? (
+                          <span
+                            className="mrp-fragment-run__spinner mrp-navigation__busy-indicator"
+                            aria-hidden="true"
+                            title="Automation running"
+                          />
+                        ) : null}
+                        {hasUnseenUpdate ? (
+                          <span className="mrp-update-indicator" aria-hidden="true" title="New update" />
+                        ) : null}
+                      </span>
                     ) : null}
                   </button>
                 );
@@ -1033,10 +1176,7 @@ export function MrpRenderer({
           {appId || appearanceSettings?.enabled ? (
             <div className="mrp-navigation-footer">
               {appId ? (
-                <AutomationConnectionStatus
-                  relayStatus={relayConnectionStatus}
-                  automationHosts={automationHosts}
-                />
+                <AutomationConnectionStatus relayStatus={relayConnectionStatus} automationHosts={automationHosts} />
               ) : null}
               {appearanceSettings?.enabled ? (
                 <button
@@ -1183,8 +1323,12 @@ export function MrpRenderer({
                       {interactionErrors.get(fragment.fragmentId) ? (
                         <InteractionErrorNotice
                           fragment={fragment}
-                          message={interactionErrors.get(fragment.fragmentId)!}
+                          message={interactionErrors.get(fragment.fragmentId)!.message}
                           onDismiss={() => dismissInteractionError(fragment.fragmentId)}
+                          recoveryAction={resolveAutomationConfigurationRecovery(
+                            interactionErrors.get(fragment.fragmentId)!,
+                            () => void reloadAutomationConfiguration(fragment),
+                          )}
                         />
                       ) : null}
                       {fragmentElements.map((element) => (
@@ -1262,8 +1406,12 @@ export function MrpRenderer({
                   {fragment && interactionErrors.get(fragment.fragmentId) ? (
                     <InteractionErrorNotice
                       fragment={fragment}
-                      message={interactionErrors.get(fragment.fragmentId)!}
+                      message={interactionErrors.get(fragment.fragmentId)!.message}
                       onDismiss={() => dismissInteractionError(fragment.fragmentId)}
+                      recoveryAction={resolveAutomationConfigurationRecovery(
+                        interactionErrors.get(fragment.fragmentId)!,
+                        () => void reloadAutomationConfiguration(fragment),
+                      )}
                     />
                   ) : null}
                   {renderStatusBanner(element.status, element.id, fragment)}

@@ -132,6 +132,7 @@ test("renders warning close controls without dismissing errors, loading states o
   assert.match(markup, /Refresh failed/);
   assert.match(markup, /Stale data - last successful update/);
   assert.match(markup, /Retry later/);
+  assert.match(markup, /Code: <code>source_failure<\/code>/);
   assert.match(markup, /This widget is updating/);
   assert.match(markup, /Ordinary report caveat/);
 });

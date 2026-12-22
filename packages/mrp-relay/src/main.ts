@@ -46,6 +46,7 @@ try {
       publicationOutbox,
       automationBindings: automationRuntime.bindings,
       automationStrategies: automationRuntime.strategies,
+      automationBindingLoader: (appId) => automationRuntimeManager.loadBindings(appId),
     }),
   });
 } catch (error) {
@@ -70,9 +71,7 @@ for (const configuredHost of automationRuntime.hosts) {
   );
 }
 for (const failure of automationRuntime.failures) {
-  console.error(
-    `MRP automation host skipped: appId=${failure.appId}; code=${failure.code}; detail=${failure.detail}`,
-  );
+  console.error(`MRP automation host skipped: appId=${failure.appId}; code=${failure.code}; detail=${failure.detail}`);
 }
 
 let shuttingDown = false;
