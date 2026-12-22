@@ -36,6 +36,9 @@ authoritative fragment publication immediately shows `Update received` and resto
 missing publication eventually reports the bounded lifecycle timeout as `Update not
 received`. A received fragment with producer status `error` or `degraded` is terminal but is
 labeled `Producer reported error` or `Update degraded` rather than success.
+Run state is producer-scoped within the app. Overview and detail fragments owned by the same
+producer show the same lifecycle label and keep both Play controls disabled until that run
+becomes terminal, regardless of which representation started it.
 When the producer supplies a machine-readable status code, the status banner shows it after
 the human-readable detail for diagnosis and support correlation.
 The 125-second result

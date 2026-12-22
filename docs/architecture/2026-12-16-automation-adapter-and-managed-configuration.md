@@ -440,6 +440,10 @@ indicator on the corresponding scene-navigation tab so activity remains visible 
 scene is selected. An overview-originated run keeps its source widget busy but resolves the tab
 indicator through the existing unique producer-to-detail-scene mapping; when that mapping is
 missing or ambiguous, the source scene remains the safe fallback.
+Because one app-profile binding identifies lifecycle authority by `(appId, producerId)`, the
+consumer also treats active Play state as producer-scoped. Every overview or detail fragment
+owned by that producer reflects the same active run and disables its Play control, regardless
+of which fragment submitted the request.
 
 Scheduler-originated runs remain outside that lifecycle boundary. The current GitHub
 Automation surface can read a task only after its task identifier is known; it does not expose

@@ -9,6 +9,7 @@ import {
   filterHiddenFragmentElements,
   isCustomizableOverviewScene,
   resolveAutomationConfigurationRecovery,
+  resolveLatestAutomationRunForProducer,
   resolveAutomationRunStatusLabel,
 } from "../../src/renderer/mrp-renderer.js";
 
@@ -172,6 +173,26 @@ test("shows automation activity on the corresponding scene tab", () => {
   assert.match(markup, /class="mrp-navigation__tab--busy"[^>]*aria-label="Flight Control, automation running"/);
   assert.match(markup, /mrp-navigation__busy-indicator/);
   assert.doesNotMatch(markup, /aria-label="Cockpit, automation running"/);
+});
+
+test("shares automation lifecycle state across fragments owned by the same producer", () => {
+  const run = {
+    messageType: "automation_run_status" as const,
+    eventId: "event-flight-control",
+    appId: "dev-cockpit",
+    sceneId: "scene.overview",
+    fragmentId: "flight-control-summary",
+    producerId: "workflow.flight-control",
+    targetVersion: 4,
+    runId: "run-flight-control",
+    executionSessionId: "execution-flight-control",
+    executionStatus: "running" as const,
+    observedAt: "2026-12-22T07:45:00.000Z",
+    publicationStatus: "awaiting" as const,
+  };
+
+  assert.equal(resolveLatestAutomationRunForProducer("workflow.flight-control", [run]), run);
+  assert.equal(resolveLatestAutomationRunForProducer("workflow.teams", [run]), undefined);
 });
 
 test("makes an overview widget clickable when the same producer owns one detail scene", () => {
@@ -374,6 +395,97 @@ test("disables Play while an automation execution is running", () => {
 
   assert.match(markup, />Running<\/span>/);
   assert.match(markup, /mrp-fragment-run__spinner/);
+  assert.match(markup, /aria-label="Teams automation is active"[^>]*disabled=""/);
+  assert.doesNotMatch(markup, />▶<\/span>/);
+});
+
+test("disables detail Play while the same producer runs from the overview", () => {
+  const detailFragment = {
+    ...teamsOverviewFragment,
+    fragmentId: "teams-detail",
+    interactions: [{ type: "invoke" as const, action: "mrp.automation.run" }],
+  };
+  const markup = renderToStaticMarkup(
+    <MrpRenderer
+      appId="dev-cockpit"
+      primarySceneId="scene.teams"
+      sceneIds={["scene.teams"]}
+      scenes={[
+        {
+          sceneId: "scene.teams",
+          label: "Teams",
+          updatedAt: "2026-12-21T12:00:00.000Z",
+          sequence: 2,
+          elements: [teamsDetailElement],
+          fragments: [detailFragment],
+          layout: { type: "stack" },
+        },
+      ]}
+      relayConnectionStatus="connected"
+      automationRuns={[
+        {
+          messageType: "automation_run_status",
+          eventId: "event-overview",
+          appId: "dev-cockpit",
+          sceneId: "scene.overview",
+          fragmentId: teamsOverviewFragment.fragmentId,
+          producerId: detailFragment.producerId,
+          targetVersion: 1,
+          runId: "run-overview",
+          executionSessionId: "execution-overview",
+          executionStatus: "running",
+          observedAt: "2026-12-21T12:00:00.000Z",
+          publicationStatus: "awaiting",
+        },
+      ]}
+    />,
+  );
+
+  assert.match(markup, /aria-label="Teams automation is active"[^>]*disabled=""/);
+  assert.doesNotMatch(markup, />▶<\/span>/);
+});
+
+test("disables overview Play while the same producer runs from the detail scene", () => {
+  const overviewFragment = {
+    ...teamsOverviewFragment,
+    interactions: [{ type: "invoke" as const, action: "mrp.automation.run" }],
+  };
+  const markup = renderToStaticMarkup(
+    <MrpRenderer
+      appId="dev-cockpit"
+      primarySceneId="scene.overview"
+      sceneIds={["scene.overview"]}
+      scenes={[
+        {
+          sceneId: "scene.overview",
+          label: "Cockpit",
+          updatedAt: "2026-12-21T12:00:00.000Z",
+          sequence: 1,
+          elements: [teamsOverviewElement],
+          fragments: [overviewFragment],
+          layout: { type: "stack" },
+        },
+      ]}
+      relayConnectionStatus="connected"
+      automationRuns={[
+        {
+          messageType: "automation_run_status",
+          eventId: "event-detail",
+          appId: "dev-cockpit",
+          sceneId: "scene.teams",
+          fragmentId: "teams-detail",
+          producerId: overviewFragment.producerId,
+          targetVersion: 1,
+          runId: "run-detail",
+          executionSessionId: "execution-detail",
+          executionStatus: "running",
+          observedAt: "2026-12-21T12:00:00.000Z",
+          publicationStatus: "awaiting",
+        },
+      ]}
+    />,
+  );
+
   assert.match(markup, /aria-label="Teams automation is active"[^>]*disabled=""/);
   assert.doesNotMatch(markup, />▶<\/span>/);
 });

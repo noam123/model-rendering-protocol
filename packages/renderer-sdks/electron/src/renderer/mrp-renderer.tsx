@@ -427,6 +427,15 @@ export function resolveAutomationRunTabSceneId(
     : runStatus.sceneId;
 }
 
+export function resolveLatestAutomationRunForProducer(
+  producerId: string,
+  automationRuns: Iterable<MrpConsumerAutomationRunStatus>,
+): MrpConsumerAutomationRunStatus | undefined {
+  return [...automationRuns]
+    .filter((run) => run.producerId === producerId)
+    .sort((left, right) => right.observedAt.localeCompare(left.observedAt))[0];
+}
+
 export function filterHiddenFragmentElements(
   elements: SceneElement[],
   fragments: SceneFragmentDescriptor[],
@@ -974,11 +983,11 @@ export function MrpRenderer({
   }
 
   async function runFragmentAutomation(fragment: SceneFragmentDescriptor): Promise<void> {
-    if (!appId || !sceneId || !declaresAutomationRun(fragment) || automationRunPhases.has(fragment.fragmentId)) {
+    if (!appId || !sceneId || !declaresAutomationRun(fragment) || automationRunPhases.has(fragment.producerId)) {
       return;
     }
     const tabSceneId = resolveFragmentSceneId(fragment, scenes, primarySceneId) ?? sceneId;
-    setAutomationRunPhases((current) => new Map(current).set(fragment.fragmentId, { phase: "submitting", tabSceneId }));
+    setAutomationRunPhases((current) => new Map(current).set(fragment.producerId, { phase: "submitting", tabSceneId }));
     setInteractionErrors((current) => {
       const next = new Map(current);
       next.delete(fragment.fragmentId);
@@ -995,7 +1004,7 @@ export function MrpRenderer({
     if (result.status === "rejected") {
       setAutomationRunPhases((current) => {
         const next = new Map(current);
-        next.delete(fragment.fragmentId);
+        next.delete(fragment.producerId);
         return next;
       });
       setInteractionErrors((current) =>
@@ -1025,26 +1034,24 @@ export function MrpRenderer({
       );
       setAutomationRunPhases((current) => {
         const next = new Map(current);
-        next.delete(fragment.fragmentId);
+        next.delete(fragment.producerId);
         return next;
       });
       return;
     }
-    setAutomationRunPhases((current) => new Map(current).set(fragment.fragmentId, { phase: "accepted", tabSceneId }));
+    setAutomationRunPhases((current) => new Map(current).set(fragment.producerId, { phase: "accepted", tabSceneId }));
     window.setTimeout(() => {
       setAutomationRunPhases((current) => {
         const next = new Map(current);
-        next.delete(fragment.fragmentId);
+        next.delete(fragment.producerId);
         return next;
       });
     }, 5_000);
   }
 
   function renderFragmentActions(fragment: SceneFragmentDescriptor): JSX.Element {
-    const phase = automationRunPhases.get(fragment.fragmentId)?.phase;
-    const runStatus = [...effectiveAutomationRuns.values()]
-      .filter((run) => run.fragmentId === fragment.fragmentId && run.sceneId === sceneId)
-      .sort((left, right) => right.observedAt.localeCompare(left.observedAt))[0];
+    const phase = automationRunPhases.get(fragment.producerId)?.phase;
+    const runStatus = resolveLatestAutomationRunForProducer(fragment.producerId, effectiveAutomationRuns.values());
     const publishedFragmentState = fragment.status?.state;
     const statusLabel = resolveAutomationRunStatusLabel(phase, runStatus, publishedFragmentState);
     const runIsPending = runStatus !== undefined && isAutomationRunPending(runStatus);
