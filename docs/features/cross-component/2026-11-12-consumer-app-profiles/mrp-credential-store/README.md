@@ -16,6 +16,13 @@ userinfo, query parameters, fragments, unsupported authorities, and malformed ID
 secret only to its in-process caller
 ([index.mjs](../../../../../packages/mrp-credential-store/src/index.mjs)).
 
+The package exports checked-in TypeScript declarations for parsed references, resolver
+options, credential results, and deterministic error codes
+([credential-store-types.d.ts](../../../../../packages/mrp-credential-store/src/types/credential-store-types.d.ts)).
+Consumers do not need a declaration-generation build step or an untyped module shim.
+The source declaration is explicitly exempted from the repository's generated declaration
+ignore rule.
+
 The package uses only Node.js process APIs and installed operating-system facilities:
 
 | Platform | Lookup contract                                                                                 |
@@ -46,6 +53,11 @@ Automated tests cover strict parsing, all three platform mappings, absence of se
 from command arguments, trailing-line handling, missing and unavailable stores, unsupported
 platforms, invalid values, and sanitized failures
 ([credential-store.test.mjs](../../../../../packages/mrp-credential-store/tests/credential-store.test.mjs)).
+
+The package typecheck also compiles a consumer through the public package export with
+declaration checking enabled. It covers inferred command-runner arguments, string results,
+and rejection of invalid error codes and output types
+([credential-store-types.test.ts](../../../../../packages/mrp-credential-store/tests/types/credential-store-types.test.ts)).
 
 ## Deferred Work
 

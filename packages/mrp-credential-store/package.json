@@ -13,6 +13,10 @@
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "typecheck": "node --check src/*.mjs tests/*.mjs"
+    "typecheck": "node --check src/*.mjs tests/*.mjs && tsc --project tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.5.0"
   }
 }

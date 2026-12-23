@@ -15,6 +15,7 @@ node_modules/
 # TypeScript and bundled build output
 **/dist/
 *.d.ts
+!packages/mrp-credential-store/src/types/credential-store-types.d.ts
 *.d.ts.map
 *.js.map
 *.ts.map
