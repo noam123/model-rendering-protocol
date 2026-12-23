@@ -100,7 +100,7 @@ test("routes fragment Play to the bound automation and returns authoritative pub
     ],
   });
 
-  test("reloads app bindings before routing and exposes an explicit reload fallback", async () => {
+  await test("reloads app bindings before routing and exposes an explicit reload fallback", async () => {
     const automationIds: string[] = [];
     let reloadCount = 0;
     const binding = {
