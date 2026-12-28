@@ -139,6 +139,11 @@
       .packet {
         fill: var(--cp-flow-color, var(--cp-accent));
       }
+      .transit-stroke {
+        fill: none;
+        stroke: var(--cp-flow-color, var(--cp-accent));
+        stroke-linecap: round;
+      }
       .rule {
         stroke: var(--cp-border);
       }
@@ -215,6 +220,10 @@
       <text x="407" y="263" class="small soft" text-anchor="middle">MCP</text>
       <text x="414" y="624" class="small soft" text-anchor="middle">SDK / HTTP</text>
       <circle cx="548" cy="442" r="57" class="highlight" />
+      <g id="transit" class="tone-rose" opacity="0">
+        <path id="transit-top" class="transit-stroke" pathLength="1" d="M491 442 A57 57 0 0 1 605 442" />
+        <path id="transit-bottom" class="transit-stroke" pathLength="1" d="M491 442 A57 57 0 0 0 605 442" />
+      </g>
       <text x="548" y="450" text-anchor="middle" font-size="28" font-weight="700" class="accent">MRP</text>
       <text x="548" y="532" text-anchor="middle" class="small soft">Validate. Retain.</text>
       <text x="548" y="554" text-anchor="middle" class="small soft">Compose. Deliver.</text>
@@ -317,6 +326,11 @@
       const sourceRoutes = Array.from({ length: 4 }, (_, index) => document.getElementById(`route-${index}`));
       const destinationRoute = document.getElementById("destination-route");
       const arrivalTimes = [1.2, 2.0, 2.8, 3.6];
+      const sourceTones = ["tone-rose", "tone-gold", "tone-green", "tone-rose"];
+      const transitDuration = 0.6;
+      const outgoingDuration = 0.275;
+      const transit = document.getElementById("transit");
+      const transitStrokes = [document.getElementById("transit-top"), document.getElementById("transit-bottom")];
       const durationSeconds = 6;
 
       function easeInOut(progress) {
@@ -342,20 +356,42 @@
         sourceRoutes.forEach((route, index) => {
           const progress = (time - 0.4 - index * 0.8) / 0.8;
           const packet = document.getElementById(`packet-${index}`);
-          const point = route.getPointAtLength(Math.min(1, Math.max(0, progress)) * route.getTotalLength());
+          const point = route.getPointAtLength(easeInOut(progress) * route.getTotalLength());
           packet.setAttribute("cx", point.x);
           packet.setAttribute("cy", point.y);
           packet.style.opacity = progress >= 0 && progress <= 1 ? "1" : "0";
         });
-        const activeDelivery = arrivalTimes.findIndex((arrival) => time >= arrival && time < arrival + 0.275);
+        const activeTransit = arrivalTimes.findIndex((arrival) => time >= arrival && time < arrival + transitDuration);
+        transit.setAttribute("opacity", activeTransit < 0 ? 0 : 1);
+        if (activeTransit >= 0) {
+          transit.setAttribute("class", sourceTones[activeTransit]);
+          const progress = easeInOut((time - arrivalTimes[activeTransit]) / transitDuration);
+          const halfLength = 0.09 * Math.sin(Math.PI * progress);
+          const head = Math.min(1, progress + halfLength);
+          const tail = Math.max(0, progress - halfLength);
+          const strokeWidth = 4 + 6 * (1 - easeInOut(Math.min(progress, 1 - progress) / 0.15));
+          transitStrokes.forEach((stroke) => {
+            stroke.setAttribute("stroke-dasharray", `${head - tail} 2`);
+            stroke.setAttribute("stroke-dashoffset", -tail);
+            stroke.setAttribute("stroke-width", strokeWidth);
+          });
+        }
+        const activeDelivery = arrivalTimes.findIndex(
+          (arrival) => time >= arrival + transitDuration && time < arrival + transitDuration + outgoingDuration,
+        );
         const outgoingPacket = document.getElementById("packet-out");
-        const outgoingProgress = activeDelivery < 0 ? 0 : (time - arrivalTimes[activeDelivery]) / 0.275;
-        const outgoingPoint = destinationRoute.getPointAtLength(outgoingProgress * destinationRoute.getTotalLength());
+        const outgoingProgress =
+          activeDelivery < 0 ? 0 : (time - arrivalTimes[activeDelivery] - transitDuration) / outgoingDuration;
+        const outgoingPoint = destinationRoute.getPointAtLength(
+          easeInOut(outgoingProgress) * destinationRoute.getTotalLength(),
+        );
+        outgoingPacket.setAttribute("class", `packet ${sourceTones[activeDelivery] ?? sourceTones[0]}`);
+        outgoingPacket.setAttribute("r", 5);
         outgoingPacket.setAttribute("cx", outgoingPoint.x);
         outgoingPacket.setAttribute("cy", outgoingPoint.y);
         outgoingPacket.style.opacity = activeDelivery < 0 ? "0" : "1";
         arrivalTimes.slice(0, 3).forEach((arrival, index) => {
-          const deliveredAt = arrival + 0.275;
+          const deliveredAt = arrival + transitDuration + outgoingDuration;
           const revealProgress = easeInOut((time - deliveredAt) / 0.42) * (1 - resetProgress);
           updateWidgetAppearance(index, revealProgress);
           const pulseProgress = Math.min(1, Math.max(0, (time - deliveredAt) / 0.85));
@@ -365,7 +401,8 @@
           card.style.strokeOpacity = 0.5 + 0.5 * pulse;
           card.style.strokeWidth = 1 + pulse;
         });
-        const serviceProgress = easeInOut((time - arrivalTimes[3] - 0.275) / 0.42) * (1 - resetProgress);
+        const serviceProgress =
+          easeInOut((time - arrivalTimes[3] - transitDuration - outgoingDuration) / 0.42) * (1 - resetProgress);
         updateWidgetAppearance("service", serviceProgress);
       };
 

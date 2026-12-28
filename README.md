@@ -12,7 +12,7 @@ Connect independent sources to the same dashboard. Keep an overview of what matt
 open a detail scene when you need more, and arrange the view around how you work.
 Keep your existing workflows and reports; add a face to their output.
 
-[![Concept animation: independent agent workflows and services publish through MRP into one dashboard. Web apps and React/Angular embedding are marked as planned.](./docs/assets/workflows-to-one-app.gif)](./docs/assets/workflows-to-one-app.mp4)
+![Concept animation: independent agent workflows and services publish through MRP into one dashboard. Web apps and React/Angular embedding are marked as planned.](./docs/assets/workflows-to-one-app.gif)
 
 [Watch the MP4](./docs/assets/workflows-to-one-app.mp4) ·
 [Animated HTML source](./docs/assets/workflows-to-one-app.html)
